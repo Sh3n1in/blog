@@ -1,137 +1,61 @@
-<div align="center">
-<img src="./src/assets/readme/logo.png" width="400" alt="Litos Logo" />
+# Sh3nL1n's Blog
 
-![License](https://img.shields.io/github/license/Sh3n1in/blog?color=blue&style=flat-square)
-![Astro](https://img.shields.io/badge/Astro-v5.0-orange?style=flat-square&logo=astro)
-![React](https://img.shields.io/badge/React-v19.0-blue?style=flat-square&logo=react)
-![Tailwind](https://img.shields.io/badge/TailwindCSS-v4.0-38b2ac?style=flat-square&logo=tailwindcss)
-![TypeScript](https://img.shields.io/badge/TypeScript-v5.0-blue?style=flat-square&logo=typescript)
+个人技术博客与安全研究笔记站点：**[https://blog.shenlin.black/](https://blog.shenlin.black/)**
 
-**A modern, elegant, and performance-focused blogging theme built for developers.**
+聚焦于网络安全、Web / Java 生态漏洞剖析、AI Agent 权限边界与安全研究、CTF 隐写题解以及日常工程开发实践。
 
-**English** | [简体中文](./README.zh-CN.md)
+## 技术栈
 
-[Demo](https://blog.shenlin.black/) · [Report Bug](https://github.com/Sh3n1in/blog/issues) · [Request Feature](https://github.com/Sh3n1in/blog/issues)
+- **框架**：[Astro 6](https://astro.build/) + [React 19](https://react.dev/)
+- **样式**：[Tailwind CSS v4](https://tailwindcss.com/) + 自定义思源宋体（`SourceHanSerifCN-VF`）与 `Geist` / `Lexend` 排版
+- **代码高亮与增强**：Expressive Code、KaTeX 数学公式、自定义 Remark/Rehype 插件与 LQIP 渐进式图片模糊占位
+- **全文检索**：[Pagefind](https://pagefind.app/) 静态全文索引
+- **评论系统**：Gitalk（配合 Vercel Edge Function 自建无密钥泄露 OAuth Token 交换代理 `api/oauth/access_token.ts`）
 
-</div>
+## 目录结构
 
-## Introduction
-
-Litos is a comprehensive blogging theme crafted with **Astro**, **React**, and **TailwindCSS**. It is designed to provide developers with a clean, professional, and highly customizable platform to showcase their work, thoughts, and photography.
-
-Unlike traditional themes, Litos emphasizes visual aesthetics without compromising on performance. It features fluid animations, a polished design system, and a robust set of built-in components to help you build your personal brand effectively.
-
-![Cover image](./src/assets/readme/readme.webp)
-
-## Key Features
-
-- **Modern Architecture** — Astro 5 + React 19 for blazing fast performance and dynamic interactivity.
-- **Elegant Design** — Fully responsive, meticulously crafted UI with TailwindCSS 4.
-- **Posts** — Multiple layout options (compact, cover image) with rich Markdown support.
-- **Projects** — Dedicated portfolio section with filterable tags.
-- **Photos** — Beautiful masonry layout for photography collections.
-- **Skills Showcase** — Visually represented technical stack configuration.
-- **Code Highlighting** — Integrated Expressive Code for beautiful syntax highlighting.
-- **Math Support** — KaTeX for rendering mathematical equations.
-- **Comments** — Gitalk integration for GitHub-based discussions.
-- **SEO** — Built-in sitemaps, robots.txt, and meta tags.
-- **Analytics** — Configurable Vercount and Umami analytics.
-- **Dark Mode** — Native light and dark theme support.
-
-## Deploy
-
-Deploy your own Litos blog with one click:
-
-[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https://github.com/Sh3n1in/blog)
-[![Deploy to Netlify](https://www.netlify.com/img/deploy/button.svg)](https://app.netlify.com/start/deploy?repository=https://github.com/Sh3n1in/blog)
-
-## Getting Started
-
-### Prerequisites
-
-- **Node.js** (v18 or higher)
-- **pnpm** (recommended)
-
-### Installation
-
-1.  **Clone the repository**
-
-    ```bash
-    git clone https://github.com/Sh3n1in/blog.git
-    cd Litos
-    ```
-
-2.  **Install dependencies**
-
-    ```bash
-    pnpm install
-    ```
-
-3.  **Start the development server**
-
-    ```bash
-    pnpm dev
-    ```
-
-    Your site should now be running at `http://localhost:4321`.
-
-## Configuration
-
-The primary configuration file is located at `src/config.ts`.
-
-### Site Settings
-```typescript
-export const SITE: Site = {
-  title: 'Litos',
-  description: 'Your site description here.',
-  website: 'https://your-domain.com',
-  author: 'Your Name',
-  // ...other settings
-}
+```text
+.
+├── api/oauth/            # Gitalk GitHub OAuth Token 交换边缘函数
+├── plugins/              # Markdown / Rehype 自定义扩展插件
+├── public/               # 静态字体、站点图标、OG 社交卡片与 RSS 样式
+└── src/
+    ├── assets/           # 静态图片与相册资源
+    ├── components/       # 页面 UI 与文章排版组件
+    ├── content/
+    │   ├── posts/        # 博客文章（MDX）
+    │   └── projects/     # 开源与安全研究项目卡片（MDX）
+    ├── layouts/          # 全局布局、页头与页脚
+    ├── lib/              # 内容检索、RSS/Atom 生成与相册工具函数
+    ├── pages/            # 路由页面与订阅源端点
+    ├── styles/           # 全局主题变量与排版样式
+    └── config.ts         # 站点全局元数据、导航、技能栈与评论配置
 ```
 
-### Feature Toggles
-```typescript
-export const SKILLSSHOWCASE_CONFIG = {
-  SKILLS_ENABLED: true,
-  // ...
-}
+## 本地开发与构建
 
-export const GITHUB_CONFIG = {
-  ENABLED: true,
-  // ...
-}
+环境要求：`Node.js >= 22`、`pnpm`
+
+```bash
+# 安装依赖
+pnpm install
+
+# 启动本地开发服务器 (http://localhost:4321)
+pnpm dev
+
+# 类型检查 + 生产构建 + Pagefind 搜索索引生成
+pnpm build
+
+# 本地预览构建产物
+pnpm preview
 ```
 
-### Navigation
-Links for the Header and Footer can be managed via `HEADER_LINKS` and `FOOTER_LINKS`.
+## 新增内容
 
-## Scripts
-
-| Script | Description |
-| :--- | :--- |
-| `pnpm dev` | Starts the local development server. |
-| `pnpm build` | Builds the site for production. |
-| `pnpm preview` | Previews the built production site locally. |
-| `pnpm format` | Formats code using Prettier. |
-| `pnpm check` | Runs Astro check for diagnostics. |
+- **发布新文章**：在 `src/content/posts/<slug>/index.mdx` 下创建文章，封面图置于同级 `assets/` 目录并在 frontmatter 中通过 `./assets/cover.png` 引用。
+- **添加展示项目**：在 `src/content/projects/<slug>/index.mdx` 下创建项目配置。
+- **添加摄影相册**：将照片放入 `src/assets/photos/<album>/`，并在 `src/lib/photos.ts` 的 `PhotosList` 中登记相册信息。
 
 ## License
 
-Distributed under the MIT License. See [MIT LICENSE](LICENSE) for more information.
-
-## Star History
-
-<a href="https://www.star-history.com/#Sh3n1in/blog&type=date&legend=top-left">
- <picture>
-   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=Sh3n1in/blog&type=date&theme=dark&legend=top-left" />
-   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=Sh3n1in/blog&type=date&legend=top-left" />
-   <img alt="Star History Chart" src="https://api.star-history.com/svg?repos=Sh3n1in/blog&type=date&legend=top-left" />
- </picture>
-</a>
-
----
-
-<p align="center">
-made with 💗 by <a href="https://github.com/Sh3n1in">神林</a> !
-</p>
+代码部分采用 [MIT License](./LICENSE)，博客原创文章除特别声明外均采用 [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) 许可协议。

@@ -12,13 +12,11 @@ import type {
   TagsConfig,
 } from '~/types'
 
-//--- Readme Page Config ---
 export const SITE: Site = {
-  title: 'Shenlin Blog',
-  description:
-    'Litos is a modern blogging theme built on Astro.js, designed for developers. It supports multiple post layouts, photo displays, project displays, and more, providing an elegant user experience and powerful customization capabilities.',
+  title: "Sh3nL1n's Blog",
+  description: '神林 (Sh3nL1n) 的个人技术博客，专注于网络安全、漏洞研究、AI Agent 安全与开发工程实践。',
   website: 'https://blog.shenlin.black/',
-  lang: 'zh',
+  lang: 'zh-CN',
   base: '/',
   author: '神林',
   ogImage: '/og-image.webp',
@@ -36,14 +34,14 @@ export const HEADER_LINKS: Link[] = [
     url: '/projects',
   },
   {
-    name: 'Photos',
-    url: '/photos',
+    name: 'Tags',
+    url: '/tags',
   },
 ]
 
 export const FOOTER_LINKS: Link[] = [
   {
-    name: 'Readme',
+    name: 'Home',
     url: '/',
   },
   {
@@ -64,13 +62,11 @@ export const FOOTER_LINKS: Link[] = [
   },
 ]
 
-// get icon https://icon-sets.iconify.design/
 export const SOCIAL_LINKS: SocialLink[] = [
   {
     name: 'github',
     url: 'https://github.com/Sh3n1in',
     icon: 'icon-[ri--github-fill]',
-    count: 20,
   },
   {
     name: 'twitter',
@@ -84,16 +80,6 @@ export const SOCIAL_LINKS: SocialLink[] = [
   },
 ]
 
-/**
- * SkillsShowcase 配置接口 / SkillsShowcase configuration type
- * @property {boolean} SKILLS_ENABLED  - 是否启用SkillsShowcase功能 / Whether to enable SkillsShowcase features
- * @property {Object} SKILLS_DATA - 技能展示数据 / Skills showcase data
- * @property {string} SKILLS_DATA.direction - 技能展示方向 / Skills showcase direction
- * @property {Object} SKILLS_DATA.skills - 技能展示数据 / Skills showcase data
- * @property {string} SKILLS_DATA.skills.icon - 技能图标 / Skills icon
- * @property {string} SKILLS_DATA.skills.name - 技能名称 / Skills name
- * get icon https://icon-sets.iconify.design/
- */
 export const SKILLSSHOWCASE_CONFIG: SkillsShowcaseConfig = {
   SKILLS_ENABLED: true,
   SKILLS_DATA: [
@@ -101,19 +87,24 @@ export const SKILLSSHOWCASE_CONFIG: SkillsShowcaseConfig = {
       direction: 'left',
       skills: [
         {
-          name: 'JavaScript',
-          icon: 'icon-[skill-icons--javascript]',
-          url: 'https://developer.mozilla.org/en-US/docs/Web/JavaScript',
+          name: 'Python',
+          icon: 'icon-[skill-icons--python-dark]',
+          url: 'https://www.python.org/',
         },
         {
-          name: 'CSS',
-          icon: 'icon-[skill-icons--css]',
-          url: 'https://developer.mozilla.org/en-US/docs/Web/CSS',
+          name: 'Java',
+          icon: 'icon-[skill-icons--java-dark]',
+          url: 'https://openjdk.org/',
         },
         {
-          name: 'HTML',
-          icon: 'icon-[skill-icons--html]',
-          url: 'https://developer.mozilla.org/en-US/docs/Web/HTML',
+          name: 'Go',
+          icon: 'icon-[skill-icons--golang]',
+          url: 'https://go.dev/',
+        },
+        {
+          name: 'Rust',
+          icon: 'icon-[skill-icons--rust]',
+          url: 'https://www.rust-lang.org/',
         },
         {
           name: 'TypeScript',
@@ -121,14 +112,9 @@ export const SKILLSSHOWCASE_CONFIG: SkillsShowcaseConfig = {
           url: 'https://www.typescriptlang.org/',
         },
         {
-          name: 'Vue',
-          icon: 'icon-[skill-icons--vuejs-dark]',
-          url: 'https://vuejs.org/',
-        },
-        {
-          name: 'Sass',
-          icon: 'icon-[skill-icons--sass]',
-          url: 'https://sass-lang.com/',
+          name: 'C++',
+          icon: 'icon-[skill-icons--cpp]',
+          url: 'https://isocpp.org/',
         },
       ],
     },
@@ -136,9 +122,19 @@ export const SKILLSSHOWCASE_CONFIG: SkillsShowcaseConfig = {
       direction: 'right',
       skills: [
         {
-          name: 'Astro',
-          icon: 'icon-[skill-icons--astro]',
-          url: 'https://astro.build/',
+          name: 'FastAPI',
+          icon: 'icon-[skill-icons--fastapi]',
+          url: 'https://fastapi.tiangolo.com/',
+        },
+        {
+          name: 'Flask',
+          icon: 'icon-[skill-icons--flask-dark]',
+          url: 'https://flask.palletsprojects.com/',
+        },
+        {
+          name: 'Spring',
+          icon: 'icon-[skill-icons--spring-dark]',
+          url: 'https://spring.io/',
         },
         {
           name: 'Node.js',
@@ -146,24 +142,14 @@ export const SKILLSSHOWCASE_CONFIG: SkillsShowcaseConfig = {
           url: 'https://nodejs.org/',
         },
         {
-          name: 'React',
-          icon: 'icon-[skill-icons--react-dark]',
-          url: 'https://react.dev/',
-        },
-        {
-          name: 'Next.js',
-          icon: 'icon-[skill-icons--nextjs-dark]',
-          url: 'https://nextjs.org/',
+          name: 'Astro',
+          icon: 'icon-[skill-icons--astro]',
+          url: 'https://astro.build/',
         },
         {
           name: 'Tailwind CSS',
           icon: 'icon-[skill-icons--tailwindcss-dark]',
           url: 'https://tailwindcss.com/',
-        },
-        {
-          name: 'Vite',
-          icon: 'icon-[skill-icons--vite-dark]',
-          url: 'https://vitejs.dev/',
         },
       ],
     },
@@ -171,9 +157,24 @@ export const SKILLSSHOWCASE_CONFIG: SkillsShowcaseConfig = {
       direction: 'left',
       skills: [
         {
-          name: 'Ubuntu',
-          icon: 'icon-[skill-icons--ubuntu-dark]',
-          url: 'https://ubuntu.com/',
+          name: 'Linux',
+          icon: 'icon-[skill-icons--linux-dark]',
+          url: 'https://www.kernel.org/',
+        },
+        {
+          name: 'Docker',
+          icon: 'icon-[skill-icons--docker]',
+          url: 'https://www.docker.com/',
+        },
+        {
+          name: 'Kubernetes',
+          icon: 'icon-[skill-icons--kubernetes]',
+          url: 'https://kubernetes.io/',
+        },
+        {
+          name: 'PostgreSQL',
+          icon: 'icon-[skill-icons--postgresql-dark]',
+          url: 'https://www.postgresql.org/',
         },
         {
           name: 'Git',
@@ -181,37 +182,14 @@ export const SKILLSSHOWCASE_CONFIG: SkillsShowcaseConfig = {
           url: 'https://git-scm.com/',
         },
         {
-          name: 'MongoDB',
-          icon: 'icon-[skill-icons--mongodb]',
-          url: 'https://www.mongodb.com/',
-        },
-        {
-          name: 'Vercel',
-          icon: 'icon-[skill-icons--vercel-dark]',
-          url: 'https://vercel.com/',
-        },
-        {
           name: 'VS Code',
           icon: 'icon-[skill-icons--vscode-dark]',
           url: 'https://code.visualstudio.com/',
-        },
-        {
-          name: 'Obsidian',
-          icon: 'icon-[skill-icons--obsidian-dark]',
-          url: 'https://obsidian.md/',
         },
       ],
     },
   ],
 }
-
-/**
- * GitHub配置 / GitHub configuration
- *
- * @property {boolean} ENABLED - 是否启用GitHub功能 / Whether to enable GitHub features
- * @property {string} GITHUB_USERNAME - GITHUB用户名 / GitHub username
- * @property {boolean} TOOLTIP_ENABLED - 是否开启Tooltip功能 / Whether to enable Github Tooltip features
- */
 
 export const GITHUB_CONFIG: GithubConfig = {
   ENABLED: true,
@@ -219,14 +197,13 @@ export const GITHUB_CONFIG: GithubConfig = {
   TOOLTIP_ENABLED: true,
 }
 
-//--- Posts Page Config ---
 export const POSTS_CONFIG: PostConfig = {
   title: 'Posts',
-  description: 'Posts by 神林',
-  introduce: 'Posts List Page',
+  description: '神林的技术文章与安全研究笔记',
+  introduce: '漏洞原理剖析、AI 安全研究、CTF 题解与日常工程折腾记录。',
   author: '神林',
   homePageConfig: {
-    size: 2,
+    size: 5,
     type: 'compact',
   },
   postPageConfig: {
@@ -238,7 +215,7 @@ export const POSTS_CONFIG: PostConfig = {
     size: 10,
     type: 'time-line',
   },
-  ogImageUseCover: false,
+  ogImageUseCover: true,
   postType: 'coverTop',
   imageDarkenInDark: true,
   readMoreText: 'Read more',
@@ -272,20 +249,20 @@ export const COMMENT_CONFIG: CommentConfig = {
 
 export const TAGS_CONFIG: TagsConfig = {
   title: 'Tags',
-  description: 'All tags of Posts',
-  introduce: 'All the tags for posts are here, you can click to filter them.',
+  description: '按主题标签浏览全部文章',
+  introduce: '按安全研究方向、编程语言与技术主题归档的文章标签索引。',
 }
 
 export const PROJECTS_CONFIG: ProjectConfig = {
   title: 'Projects',
-  description: 'The examples of my projects.',
-  introduce: 'The examples of my projects.',
+  description: '神林的开源项目与安全研究工具集',
+  introduce: '个人维护与参与的安全研究计划、漏洞复现代码与工程工具集。',
 }
 
 export const PHOTOS_CONFIG: PhotosConfig = {
   title: 'Photos',
-  description: 'Here I will record some photos taken in daily life.',
-  introduce: 'Here I will record some photos taken in daily life.',
+  description: '日常随拍与生活光影记录',
+  introduce: '代码与漏洞之外的日常光影片段。',
 }
 
 export const ANALYTICS_CONFIG: AnalyticsConfig = {
@@ -294,7 +271,7 @@ export const ANALYTICS_CONFIG: AnalyticsConfig = {
   },
   umami: {
     enabled: false,
-    websiteId: 'Your websiteId in umami',
+    websiteId: '',
     serverUrl: 'https://cloud.umami.is/script.js',
   },
 }

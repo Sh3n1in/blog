@@ -41,8 +41,10 @@ export async function getAllTags(): Promise<Record<string, number>> {
   )
 }
 
-// 获取project
+// 获取project，按 order 升序排列
 export async function getAllProjects(): Promise<CollectionEntry<'projects'>[]> {
   const allProjects = await getCollection('projects')
-  return allProjects.filter((project) => !project.data.draft)
+  return allProjects
+    .filter((project) => !project.data.draft)
+    .sort((a, b) => (a.data.order ?? 99) - (b.data.order ?? 99))
 }

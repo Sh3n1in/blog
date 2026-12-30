@@ -222,7 +222,7 @@ export async function generateRSS20(): Promise<string> {
     <author>${escapeXml(author)}</author>
     <pubDate>${lastBuildDate}</pubDate>
     <lastBuildDate>${lastBuildDate}</lastBuildDate>
-    <generator>Astro Litos Theme</generator>
+    <generator>Sh3nL1n&apos;s Blog</generator>
     <atom:link href="${siteUrl}/rss.xml" rel="self" type="application/rss+xml" />
     ${processedPosts
       .map(
@@ -264,7 +264,7 @@ export async function generateAtom10(): Promise<string> {
     <name>${escapeXml(author)}</name>
     <uri>${siteUrl}</uri>
   </author>
-  <generator uri="https://github.com/Sh3n1in/blog" version="5.0">Astro Litos Theme</generator>
+  <generator uri="https://blog.shenlin.black/">Sh3nL1n&apos;s Blog</generator>
   <rights>Copyright © ${new Date().getFullYear()} ${escapeXml(author)}</rights>
   ${processedPosts
     .map(

@@ -20,15 +20,16 @@ const yearDisplay = currentYear > START_YEAR ? `${START_YEAR} - ${currentYear}` 
       </div>
       <div class="text-sm text-muted-foreground px-6 sm:px-8 py-4">
         <div class="items-center flex flex-wrap gap-4 font-medium">
-          <div>© {yearDisplay} crafted by {SITE.author}.</div>
+          <div>© {yearDisplay} {SITE.author} (Sh3nL1n). All rights reserved.</div>
           <div class="grow"></div>
           <div class="flex gap-2 items-center" transition:persist="footer-theme-toggle">
             <a
               href="https://github.com/Sh3n1in"
               target="_blank"
+              rel="noopener noreferrer"
               class="inline-flex items-center justify-center hover:scale-105"
-              aria-label="GitHub Source"
-              title="GitHub Source"
+              aria-label="GitHub (@Sh3n1in)"
+              title="GitHub (@Sh3n1in)"
             >
               <span class="icon-[mdi--github] size-5"></span>
             </a>
