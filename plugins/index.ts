@@ -19,6 +19,8 @@ import type { RemarkPlugin, RehypePlugin } from '@astrojs/markdown-remark'
 import { type PropertiesFromTextDirective } from 'remark-directive-sugar'
 import { type CreateProperties } from 'rehype-external-links'
 
+export { astroPostEncrypt } from './post-encryption'
+
 export const remarkPlugins = [
   remarkSmartypants,
   remarkDirective,

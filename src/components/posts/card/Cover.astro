@@ -38,6 +38,7 @@ const recommendText = POSTS_CONFIG.recommendText
     </a>
 
     <div class="flex flex-wrap items-center gap-2">
+      {post.data.encrypted && <Badge type="encrypted" content="加密" />}
       {post.data.recommend && <Badge type="recommend" content={recommendText} />}
       {post.data.tags?.map((tag) => <Badge type="tag" content={tag} />)}
 

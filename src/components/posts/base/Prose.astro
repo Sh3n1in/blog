@@ -4,12 +4,13 @@ import { cn } from '~/lib/utils'
 
 interface Props {
   class?: string
+  encrypted?: boolean
 }
 
-const { class: className } = Astro.props
+const { class: className, encrypted = false } = Astro.props
 ---
 
-<div class={cn('markdown', className)} data-pagefind-body>
+<div class={cn('markdown', className)} {...(encrypted ? {} : { 'data-pagefind-body': '' })}>
   <slot />
 </div>
 
@@ -20,7 +21,7 @@ const { class: className } = Astro.props
     background: 'rgb(0 0 0 / 0.8)',
   })
 
-  document.addEventListener('astro:page-load', () => {
+  function attachProseMedia() {
     zoom.detach()
     zoom.attach('.markdown img:not(.no-zoom):not(a img)')
 
@@ -28,7 +29,6 @@ const { class: className } = Astro.props
     lqipImages.forEach((img) => {
       const imageEl = img as HTMLImageElement
 
-      // 去除占位符，避免闪烁
       function handleImageLoad() {
         imageEl.style.removeProperty('--lqip')
       }
@@ -40,7 +40,10 @@ const { class: className } = Astro.props
         imageEl.addEventListener('error', handleImageLoad)
       }
     })
-  })
+  }
+
+  document.addEventListener('astro:page-load', attachProseMedia)
+  window.addEventListener('post:decrypted', attachProseMedia)
 </script>
 
 <script define:vars={{ enabled: POSTS_CONFIG.imageDarkenInDark }} is:inline>
@@ -56,20 +59,11 @@ const { class: className } = Astro.props
       })
     }
 
-    // 监听暗色模式变化
-    const observer = new MutationObserver(() => {
+    const bindHoverHandlers = () => {
       darkModeHandler()
-    })
-
-    document.addEventListener('astro:page-load', () => {
-      observer.observe(document.documentElement, {
-        attributes: true,
-        attributeFilter: ['class'],
-      })
-      darkModeHandler()
-
-      // 监听 hover 事件
       document.querySelectorAll('.markdown :not(image-figure-polaroid) img:not(.noDarken)').forEach((img) => {
+        if (img.dataset.darkenBound === 'true') return
+        img.dataset.darkenBound = 'true'
         img.addEventListener('mouseenter', () => {
           img.style.removeProperty('filter')
         })
@@ -79,6 +73,19 @@ const { class: className } = Astro.props
           }
         })
       })
+    }
+
+    const observer = new MutationObserver(() => {
+      darkModeHandler()
     })
+
+    document.addEventListener('astro:page-load', () => {
+      observer.observe(document.documentElement, {
+        attributes: true,
+        attributeFilter: ['class'],
+      })
+      bindHoverHandlers()
+    })
+    window.addEventListener('post:decrypted', bindHoverHandlers)
   }
 </script>

@@ -96,6 +96,7 @@ const recommendText = POSTS_CONFIG.recommendText
         </div>
 
         <div class="flex gap-2 sm:gap-2.5 lg:gap-3 flex-wrap pt-4">
+          {frontmatter.encrypted && <Badge type="encrypted" content="加密" />}
           {frontmatter.recommend && <Badge type="recommend" content={recommendText} />}
           {frontmatter.tags?.map((tag: string) => <Badge type="tag" content={tag} size="sm" />)}
         </div>
@@ -106,7 +107,7 @@ const recommendText = POSTS_CONFIG.recommendText
   </div>
 
   <main class="px-6 sm:px-8 pb-10 global-layout-width mx-auto fade-up">
-    <Prose>
+    <Prose encrypted={Boolean(frontmatter.encrypted)}>
       <slot />
     </Prose>
   </main>

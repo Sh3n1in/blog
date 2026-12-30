@@ -18,7 +18,7 @@ interface RSSConfig {
 
 // 站点配置
 const config: RSSConfig = {
-  siteUrl: SITE.website,
+  siteUrl: SITE.website.replace(/\/$/, ''),
   title: SITE.title,
   description: SITE.description,
   author: SITE.author,
@@ -157,9 +157,15 @@ async function processPostsForFeed() {
     syntaxHighlight: false, // 与 astro.config.ts 保持一致
   })
 
-  // 处理所有文章
+  // 处理所有文章（加密文章绝不渲染明文正文进 RSS/Atom）
   const processedPosts = await Promise.all(
     posts.map(async (post) => {
+      if (post.data.encrypted) {
+        const postUrl = `${siteUrl}/posts/${post.id}`
+        const protectedHtml = `<p>🔒 此文章受密码保护，请前往博客输入密码在浏览器本地解密阅读：<a href="${postUrl}">${escapeXml(post.data.title)}</a></p>`
+        return { ...post, htmlContent: protectedHtml }
+      }
+
       if (!post.body) {
         return { ...post, htmlContent: '' }
       }

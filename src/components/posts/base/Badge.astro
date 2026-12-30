@@ -2,10 +2,10 @@
 import { cn } from '~/lib/utils'
 
 interface Props {
-  type: 'tag' | 'recommend'
+  type: 'tag' | 'recommend' | 'encrypted'
   content: string
   class?: string
-  variant?: 'default' | 'gradient' | 'subtle' | 'outline'
+  variant?: 'default' | 'gradient' | 'subtle' | 'outline' | 'amber'
   size?: 'sm' | 'md'
   showIcon?: boolean
 }
@@ -21,21 +21,23 @@ const variantClasses = {
   default: 'bg-muted/40 text-muted-foreground hover:bg-muted/60 hover:text-foreground border border-transparent',
   gradient:
     'border border-transparent bg-gradient-to-r from-slate-500/15 via-blue-500/15 to-indigo-500/15 text-slate-700 dark:text-slate-300 hover:from-slate-500/25 hover:via-blue-500/25 hover:to-indigo-500/25',
+  amber:
+    'border border-amber-500/25 bg-amber-500/10 text-amber-700 dark:border-amber-400/25 dark:bg-amber-400/10 dark:text-amber-300',
   subtle: 'bg-primary/10 text-primary hover:bg-primary/20 border border-transparent',
   outline: 'bg-muted/30 text-muted-foreground border border-border hover:bg-muted/50 hover:text-foreground',
 }
 
-// 根据类型设置默认variant
-const defaultVariant = type === 'recommend' ? 'gradient' : 'default'
+const defaultVariant = type === 'recommend' ? 'gradient' : type === 'encrypted' ? 'amber' : 'default'
 const finalVariant = variant === 'default' ? defaultVariant : variant
 
-// 图标配置
 const iconConfig = {
   tag: 'icon-[heroicons--hashtag-16-solid]',
-  recommend: 'icon-[garden--sparkle-fill-16] ',
+  recommend: 'icon-[garden--sparkle-fill-16]',
+  encrypted: 'icon-[ph--lock-key-fill]',
 }
 
 const iconClass = iconConfig[type]
+const badgeTitle = type === 'encrypted' ? '此文章需要密码解锁阅读' : 'Recommended post'
 ---
 
 {
@@ -44,7 +46,7 @@ const iconClass = iconConfig[type]
       href={`/tags/${content}`}
       aria-label={`View posts tagged with ${content}`}
       class={cn(
-        'inline-flex items-center font-medium  transition-colors duration-200 select-none',
+        'inline-flex items-center font-medium transition-colors duration-200 select-none',
         sizeClasses[size],
         variantClasses[finalVariant],
         className
@@ -61,7 +63,7 @@ const iconClass = iconConfig[type]
         variantClasses[finalVariant],
         className
       )}
-      title="Recommended post"
+      title={badgeTitle}
     >
       {showIcon && <span class={iconClass} />}
       <span class="font-semibold tracking-wide">{content}</span>

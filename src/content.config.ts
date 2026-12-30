@@ -26,11 +26,18 @@ const posts = defineCollection({
         pinned: z.boolean().default(false),
         draft: z.boolean().default(false),
         license: z.string().optional(),
+        encrypted: z.boolean().default(false),
+        password: z.string().optional(),
+        passwordHint: z.string().optional(),
       })
-      .transform((data) => ({
-        ...data,
-        ogImage: POSTS_CONFIG.ogImageUseCover && data.cover ? data.cover : data.ogImage,
-      })),
+      .transform((data) => {
+        const isEncrypted = Boolean(data.encrypted || (data.password && data.password.trim().length > 0))
+        return {
+          ...data,
+          encrypted: isEncrypted,
+          ogImage: POSTS_CONFIG.ogImageUseCover && data.cover ? data.cover : data.ogImage,
+        }
+      }),
 })
 
 const projects = defineCollection({

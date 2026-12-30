@@ -559,4 +559,9 @@ const getRelativeIndentClass = (depth: number) => {
     MobileTOC.init()
   })
   document.addEventListener('astro:before-swap', () => MobileTOC.cleanup())
+  window.addEventListener('post:decrypted', () => {
+    MobileTOC.cleanup()
+    MobileTOC.init()
+  })
+  window.addEventListener('post:relocked', () => MobileTOC.cleanup())
 </script>

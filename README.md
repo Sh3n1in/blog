@@ -53,6 +53,29 @@ pnpm preview
 ## 新增内容
 
 - **发布新文章**：在 `src/content/posts/<slug>/index.mdx` 下创建文章，封面图置于同级 `assets/` 目录并在 frontmatter 中通过 `./assets/cover.png` 引用。
+- **发布密码加密文章**：支持以下两种配置方式（构建期使用 `PBKDF2-HMAC-SHA256` 210,000 次迭代 + `AES-256-GCM` 认证加密正文与目录，自动屏蔽 RSS/Atom 正文与 Pagefind 全文索引，并在 `astro:build:done` 阶段执行零明文/零密码泄漏校验）：
+  1. **Frontmatter 直接配置密码**（最简方式，适合私有源码仓库）：
+     ```yaml
+     ---
+     title: '受保护的研究手记'
+     description: '公开展示的文章摘要'
+     pubDate: 2026-12-30
+     tags: ['Security']
+     password: 'your-access-password'
+     passwordHint: '可选的密码提示信息'
+     ---
+     ```
+  2. **环境变量注入密码**（不在 Git 历史中暴露口令，适合在 `.env` 或 Vercel Environment Variables 中配置，**切勿**加 `PUBLIC_` 前缀）：
+     ```yaml
+     ---
+     title: '受保护的研究手记'
+     description: '公开展示的文章摘要'
+     pubDate: 2026-12-30
+     encrypted: true
+     passwordHint: '可选的密码提示信息'
+     ---
+     ```
+     密码解析优先级：`frontmatter.password` → `POST_PASSWORD_<NORMALIZED_SLUG>`（如 `my-note` 对应 `POST_PASSWORD_MY_NOTE`）→ `BLOG_POST_PASSWORDS`（JSON 或 `slug1:pass1,slug2:pass2`）→ `BLOG_ENCRYPT_PASSWORD`。
 - **添加展示项目**：在 `src/content/projects/<slug>/index.mdx` 下创建项目配置。
 - **添加摄影相册**：将照片放入 `src/assets/photos/<album>/`，并在 `src/lib/photos.ts` 的 `PhotosList` 中登记相册信息。
 

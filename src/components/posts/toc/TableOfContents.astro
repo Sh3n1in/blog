@@ -156,13 +156,23 @@ const getRelativeIndentClass = (depth: number) => {
     return () => observer.disconnect()
   }
 
-  // 确保在页面内容加载完成后初始化
-  document.addEventListener('astro:page-load', () => {
-    const cleanup = updateActiveHeading()
+  let activeTocCleanup: (() => void) | undefined
 
-    // 在页面切换时清理
+  function initDesktopToc() {
+    activeTocCleanup?.()
+    activeTocCleanup = updateActiveHeading()
+  }
+
+  document.addEventListener('astro:page-load', () => {
+    initDesktopToc()
     document.addEventListener('astro:before-swap', () => {
-      cleanup?.()
+      activeTocCleanup?.()
+      activeTocCleanup = undefined
     })
+  })
+  window.addEventListener('post:decrypted', initDesktopToc)
+  window.addEventListener('post:relocked', () => {
+    activeTocCleanup?.()
+    activeTocCleanup = undefined
   })
 </script>

@@ -5,7 +5,7 @@ import mdx from '@astrojs/mdx'
 import sitemap from '@astrojs/sitemap'
 import robotsTxt from 'astro-robots-txt'
 import expressiveCode from 'astro-expressive-code'
-import { remarkPlugins, rehypePlugins } from './plugins'
+import { remarkPlugins, rehypePlugins, astroPostEncrypt } from './plugins'
 import { SITE } from './src/config'
 
 export default defineConfig({
@@ -26,5 +26,5 @@ export default defineConfig({
     remarkPlugins,
     rehypePlugins,
   },
-  integrations: [expressiveCode(), mdx(), react(), sitemap(), robotsTxt()],
+  integrations: [expressiveCode(), mdx(), react(), sitemap(), robotsTxt(), astroPostEncrypt()],
 })
