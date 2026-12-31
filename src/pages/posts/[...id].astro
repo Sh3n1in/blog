@@ -1,22 +1,9 @@
 ---
-import Layout from '~/layouts/Layout.astro'
-import MetaOnly from '~/components/posts/layouts/MetaOnly.astro'
-import CoverSplit from '~/components/posts/layouts/CoverSplit.astro'
-import CoverTop from '~/components/posts/layouts/CoverTop.astro'
-import PostNavigation from '~/components/posts/base/PostNavigation.astro'
-import PostFeatures from '~/components/posts/toc/PostFeatures.astro'
-import TableOfContents from '~/components/posts/toc/TableOfContents.astro'
-import TocMobile from '~/components/posts/toc/TocMobile.astro'
-import EncryptedPostGate from '~/components/posts/base/EncryptedPostGate.astro'
-import { POSTS_CONFIG, SITE } from '~/config'
-import { render } from 'astro:content'
-import { getAllPosts } from '~/lib/data'
-import SectionDivider from '~/components/base/SectionDivider.astro'
-import Comment from '~/components/posts/base/Comment.astro'
-import License from '~/components/posts/base/License.astro'
+import { getAllPosts, type PostEntry } from '~/lib/data'
+import PostDetailView from '~/views/PostDetailView.astro'
 
 export async function getStaticPaths() {
-  const sortedPosts = await getAllPosts()
+  const sortedPosts = await getAllPosts('zh-cn')
   return sortedPosts.map((post, index) => ({
     params: { id: post.id },
     props: {
@@ -28,90 +15,14 @@ export async function getStaticPaths() {
   }))
 }
 
-const { post, posts, prev, next } = Astro.props
-const { data: frontmatter } = post
-const { Content, headings, remarkPluginFrontmatter } = await render(post)
-
-const filterHeadings = headings.filter((heading: any) => heading.slug !== 'footnote-label')
-const hasValidHeadings = filterHeadings.length > 1
-const isEncrypted = Boolean(frontmatter.encrypted)
-
-type LayoutKey = 'metaOnly' | 'coverSplit' | 'coverTop'
-
-const layoutMap: Record<LayoutKey, any> = {
-  metaOnly: MetaOnly,
-  coverSplit: CoverSplit,
-  coverTop: CoverTop,
+interface Props {
+  post: PostEntry
+  posts: PostEntry[]
+  prev: PostEntry | null
+  next: PostEntry | null
 }
 
-const layoutKey: LayoutKey = (frontmatter.postType as LayoutKey) || (POSTS_CONFIG.postType as LayoutKey)
-const PostLayout = layoutMap[layoutKey]
-const baseSiteUrl = SITE.website.replace(/\/$/, '')
-const postOgImage = frontmatter.ogImage?.src ? `${baseSiteUrl}${frontmatter.ogImage.src}` : SITE.ogImage
+const { post, posts, prev, next } = Astro.props
 ---
 
-<Layout title={frontmatter.title} description={frontmatter.description || frontmatter.title} image={postOgImage}>
-  <div class="relative flex flex-col justify-between h-fit z-[1]">
-    {isEncrypted ? <div id="encrypted-mobile-toc-slot" class="xl:hidden sticky top-0 z-30" /> : <TocMobile {post} {posts} headings={filterHeadings} />}
-
-    <PostLayout
-      {frontmatter}
-      minutesRead={remarkPluginFrontmatter.minutesRead}
-      wordCount={remarkPluginFrontmatter.wordCount}
-    >
-      {
-        isEncrypted ? (
-          <EncryptedPostGate postId={post.id} password={frontmatter.password} passwordHint={frontmatter.passwordHint}>
-            <Content />
-            {frontmatter.license && (
-              <>
-                <hr class="pb-6" />
-                <License license={frontmatter.license} title={frontmatter.title} author={frontmatter.author} />
-              </>
-            )}
-            {hasValidHeadings && <TocMobile slot="mobile-toc" {post} {posts} headings={filterHeadings} />}
-            {hasValidHeadings && (
-              <TableOfContents slot="desktop-toc" headings={filterHeadings} class="hidden xl:block fade-up animation-delay-150" />
-            )}
-          </EncryptedPostGate>
-        ) : (
-          <>
-            <Content />
-            {frontmatter.license && (
-              <>
-                <hr class="pb-6" />
-                <License license={frontmatter.license} title={frontmatter.title} author={frontmatter.author} />
-              </>
-            )}
-          </>
-        )
-      }
-    </PostLayout>
-
-    {
-      posts.length > 1 && (
-        <div class="px-6 sm:px-8 pb-6 sm:pb-8">
-          <PostNavigation {prev} {next} />
-        </div>
-      )
-    }
-
-    {
-      isEncrypted ? (
-        <>
-          <div id="encrypted-desktop-toc-slot" />
-          <PostFeatures {post} {posts} headings={[]} />
-        </>
-      ) : (
-        hasValidHeadings && <PostFeatures {post} {posts} headings={filterHeadings} />
-      )
-    }
-
-    <div id={isEncrypted ? 'encrypted-comments-wrapper' : undefined} class={isEncrypted ? 'hidden' : undefined}>
-      <SectionDivider />
-      <div class="px-6 py-6 sm:px-8 pb-6 sm:pb-8">
-        <Comment id={post.id} title={frontmatter.title} />
-      </div>
-    </div>
-  </div>
-</Layout>
+<PostDetailView locale="zh-cn" {post} {posts} {prev} {next} />

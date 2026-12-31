@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
+import type { Locale } from '~/i18n/locales'
 import { cn } from '~/lib/utils'
 import Tooltip, { TooltipProvider } from './Tooltip.tsx'
 
@@ -26,6 +27,7 @@ interface ErrorData {
 interface Props {
   username: string
   tooltipEnabled: boolean
+  locale?: Locale
 }
 
 // ERROR图案配置
@@ -36,6 +38,46 @@ const ERROR_PATTERN = [
   [1, 0, 0, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1],
   [1, 1, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 1, 1, 0, 1, 0, 1],
 ] as const
+
+const DATE_LOCALE_TAG: Record<Locale, string> = {
+  'zh-cn': 'zh-CN',
+  'zh-tw': 'zh-TW',
+  en: 'en-US',
+}
+
+function detectDocumentLocale(): Locale {
+  if (typeof document === 'undefined') return 'zh-cn'
+  const raw = (document.documentElement.lang || '').toLowerCase()
+  if (raw.startsWith('en')) return 'en'
+  if (raw === 'zh-tw' || raw === 'zh-hk' || raw === 'zh-hant') return 'zh-tw'
+  return 'zh-cn'
+}
+
+function formatContributionTooltip(date: string, count: number, activeLocale: Locale): string {
+  const parsed = new Date(date)
+  const formattedDate = Number.isNaN(parsed.getTime())
+    ? date
+    : parsed.toLocaleDateString(DATE_LOCALE_TAG[activeLocale], {
+        weekday: 'long',
+        year: 'numeric',
+        month: 'long',
+        day: 'numeric',
+        timeZone: 'UTC',
+      })
+
+  if (activeLocale === 'en') {
+    const label = count === 0 ? 'Rest day 🪴' : count === 1 ? '1 contribution 💤' : `${count} contributions`
+    return `${formattedDate} — ${label}`
+  }
+
+  if (activeLocale === 'zh-tw') {
+    const label = count === 0 ? '休息日 🪴' : count === 1 ? '1 次貢獻 💤' : `${count} 次貢獻`
+    return `${formattedDate} — ${label}`
+  }
+
+  const label = count === 0 ? '休息日 🪴' : count === 1 ? '1 次贡献 💤' : `${count} 次贡献`
+  return `${formattedDate} — ${label}`
+}
 
 // 生成ERROR贡献数据
 function generateErrorContributions(): Response {
@@ -99,10 +141,24 @@ async function fetchContributions(username: string): Promise<Response> {
   return data as Response
 }
 
-export default function GithubContributions({ username, tooltipEnabled }: Props) {
+export default function GithubContributions({ username, tooltipEnabled, locale }: Props) {
   const containerRef = useRef<HTMLDivElement>(null)
   const [data, setData] = useState<Response | null>(generatePlaceholderContributions())
   const [errorVisible, setErrorVisible] = useState(true)
+  const [detectedLocale, setDetectedLocale] = useState<Locale>(locale ?? 'zh-cn')
+
+  useEffect(() => {
+    if (locale) {
+      setDetectedLocale(locale)
+      return
+    }
+    const syncLocale = () => setDetectedLocale(detectDocumentLocale())
+    syncLocale()
+    document.addEventListener('astro:page-load', syncLocale)
+    return () => document.removeEventListener('astro:page-load', syncLocale)
+  }, [locale])
+
+  const activeLocale = locale ?? detectedLocale
 
   const scrollToRight = useCallback(() => {
     if (containerRef.current) {
@@ -120,7 +176,7 @@ export default function GithubContributions({ username, tooltipEnabled }: Props)
       .catch(() => {
         setData(generateErrorContributions())
       })
-  }, [username])
+  }, [username, scrollToRight])
 
   useEffect(fetchData, [fetchData])
 
@@ -142,16 +198,7 @@ export default function GithubContributions({ username, tooltipEnabled }: Props)
           <div key={weekIndex} className="grid grid-rows-7 gap-1">
             {week.map((contribution, dayIndex) => {
               const { date, count } = contribution
-              const formattedDate = new Date(date).toLocaleDateString('en-US', {
-                weekday: 'long',
-                year: 'numeric',
-                month: 'long',
-                day: 'numeric',
-              })
-
-              const tooltipContent = `${formattedDate} — ${
-                count === 1 ? '1 contribution 💤' : count === 0 ? 'Rest day 🪴' : `${count} contributions`
-              }`
+              const tooltipContent = formatContributionTooltip(date, count, activeLocale)
 
               return (
                 <Tooltip key={dayIndex} content={tooltipContent} disabled={!tooltipEnabled || errorVisible}>

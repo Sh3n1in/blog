@@ -1,31 +1,36 @@
 ---
 import { cn } from '~/lib/utils'
 import { POSTS_CONFIG } from '~/config'
-import type { CollectionEntry } from 'astro:content'
+import { getLocaleFromUrl, localizePath, t } from '~/i18n'
+import type { PostEntry } from '~/lib/data'
 
 interface Props {
   class?: string
-  post: CollectionEntry<'posts'>
-  posts: CollectionEntry<'posts'>[]
+  post: PostEntry
+  posts: PostEntry[]
 }
 
 const { class: className, post, posts } = Astro.props
+const locale = getLocaleFromUrl(Astro.url)
 
 // 计算文章在第几页
 const postIndex = posts.findIndex((p) => p.id === post.id)
+const safeIndex = postIndex >= 0 ? postIndex : 0
 const pageSize = POSTS_CONFIG.postPageConfig.size
-const pageNumber = Math.floor(postIndex / pageSize) + 1
+const pageNumber = Math.floor(safeIndex / pageSize) + 1
 const pageUrl = pageNumber === 1 ? '/posts' : `/posts/${pageNumber}`
+const localizedUrl = localizePath(pageUrl, locale)
+const backLabel = t(locale, 'post.backToPosts')
 ---
 
 <a
-  href={pageUrl}
+  href={localizedUrl}
   class={cn(
     'group flex items-center gap-2 px-3 py-2 bg-primary/4 hover:bg-primary/10 text-primary/70 hover:text-primary transition-colors duration-200 dark:bg-primary/10 dark:hover:bg-primary/15',
     className
   )}
-  aria-label={POSTS_CONFIG.backToPostsText}
+  aria-label={backLabel}
 >
   <span class="icon-[ph--arrow-left] size-4 transition-transform duration-200 group-hover:-translate-x-0.5"></span>
-  <span class="text-sm font-medium">{POSTS_CONFIG.backToPostsText}</span>
+  <span class="text-sm font-medium">{backLabel}</span>
 </a>

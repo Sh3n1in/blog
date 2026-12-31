@@ -1,0 +1,18 @@
+import type { APIRoute } from 'astro'
+import { PREFIXED_LOCALES, isLocale, type Locale } from '~/i18n'
+import { generateRSS20 } from '~/lib/feed'
+
+export function getStaticPaths() {
+  return PREFIXED_LOCALES.map((lang) => ({
+    params: { lang },
+    props: { locale: lang as Locale },
+  }))
+}
+
+export const GET: APIRoute = async ({ params, props }) => {
+  const locale: Locale = (props?.locale as Locale) || (isLocale(params.lang) ? params.lang : 'zh-cn')
+  const rssContent = await generateRSS20(locale)
+  return new Response(rssContent, {
+    headers: { 'Content-Type': 'application/rss+xml; charset=utf-8' },
+  })
+}

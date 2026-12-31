@@ -1,0 +1,38 @@
+---
+import { PREFIXED_LOCALES, type Locale } from '~/i18n'
+import { getAllPosts, type PostEntry } from '~/lib/data'
+import PostDetailView from '~/views/PostDetailView.astro'
+
+export async function getStaticPaths() {
+  const paths = await Promise.all(
+    PREFIXED_LOCALES.map(async (lang) => {
+      const locale: Locale = lang
+      const sortedPosts = await getAllPosts(locale)
+      return sortedPosts.map((post, index) => ({
+        params: { lang, id: post.id },
+        props: {
+          locale,
+          post,
+          posts: sortedPosts,
+          prev: index + 1 < sortedPosts.length ? sortedPosts[index + 1] : null,
+          next: index > 0 ? sortedPosts[index - 1] : null,
+        },
+      }))
+    })
+  )
+
+  return paths.flat()
+}
+
+interface Props {
+  locale: Locale
+  post: PostEntry
+  posts: PostEntry[]
+  prev: PostEntry | null
+  next: PostEntry | null
+}
+
+const { locale, post, posts, prev, next } = Astro.props
+---
+
+<PostDetailView {locale} {post} {posts} {prev} {next} />

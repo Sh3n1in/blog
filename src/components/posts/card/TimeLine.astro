@@ -1,13 +1,12 @@
 ---
-import { formatDate } from '~/lib/utils'
+import { formatLocalDate, getLocaleFromUrl, localizePath, t } from '~/i18n'
 import Badge from '~/components/posts/base/Badge.astro'
 import type { CardProps } from './List.astro'
-import { POSTS_CONFIG } from '~/config'
 
 interface Props extends CardProps {}
 
 const { post, class: className, style }: Props = Astro.props
-const recommendText = POSTS_CONFIG.recommendText
+const locale = getLocaleFromUrl(Astro.url)
 ---
 
 <article class:list={['group relative pl-10 pr-4 sm:pr-32 md:pr-44', className]} {style}>
@@ -20,14 +19,14 @@ const recommendText = POSTS_CONFIG.recommendText
     <div class="flex items-center gap-1.5">
       <span class="icon-[ph--calendar-blank] w-3.5 h-3.5 text-muted-foreground/70"></span>
       <time class="text-xs text-muted-foreground whitespace-nowrap">
-        {formatDate(post.data.pubDate)}
+        {formatLocalDate(post.data.pubDate, locale)}
       </time>
     </div>
     {
       post.data.updatedDate && (
         <div class="flex items-center gap-1.5">
           <span class="icon-[ph--clock-clockwise] w-3.5 h-3.5 text-primary/70" />
-          <time class="text-xs text-muted-foreground whitespace-nowrap">{formatDate(post.data.updatedDate)}</time>
+          <time class="text-xs text-muted-foreground whitespace-nowrap">{formatLocalDate(post.data.updatedDate, locale)}</time>
         </div>
       )
     }
@@ -40,21 +39,21 @@ const recommendText = POSTS_CONFIG.recommendText
           <div class="flex items-center gap-1.5">
             <span class="icon-[ph--calendar-blank] w-3 h-3 text-muted-foreground/70"></span>
             <time class="text-xs text-muted-foreground">
-              {formatDate(post.data.pubDate)}
+              {formatLocalDate(post.data.pubDate, locale)}
             </time>
           </div>
           {
             post.data.updatedDate && (
               <div class="flex items-center gap-1.5">
                 <span class="icon-[ph--clock-clockwise] w-3 h-3 text-primary/70" />
-                <time class="text-xs text-muted-foreground/70">{formatDate(post.data.updatedDate)}</time>
+                <time class="text-xs text-muted-foreground/70">{formatLocalDate(post.data.updatedDate, locale)}</time>
               </div>
             )
           }
         </div>
       </div>
 
-      <a href={`/posts/${post.id}`} class="block group/title">
+      <a href={localizePath(`/posts/${post.id}`, locale)} class="block group/title">
         <div class="text-base font-semibold text-foreground/90 group-hover:text-primary transition-colors">
           {post.data.title}
         </div>
@@ -62,10 +61,10 @@ const recommendText = POSTS_CONFIG.recommendText
       </a>
 
       {
-        (post.data.encrypted || (post.data.tags && post.data.tags.length > 0)) && (
+        (post.data.encrypted || post.data.recommend || (post.data.tags && post.data.tags.length > 0)) && (
           <div class="mt-2.5 flex flex-wrap gap-1.5">
-            {post.data.encrypted && <Badge type="encrypted" content="加密" size="sm" />}
-            {post.data.recommend && <Badge type="recommend" content={recommendText} />}
+            {post.data.encrypted && <Badge type="encrypted" content={t(locale, 'post.encrypted')} size="sm" />}
+            {post.data.recommend && <Badge type="recommend" content={t(locale, 'post.recommend')} />}
             {post.data.tags?.map((tag) => (
               <Badge type="tag" content={tag} size="sm" />
             ))}

@@ -1,4 +1,5 @@
 ---
+import { getLocaleFromUrl, t } from '~/i18n'
 import { cn } from '~/lib/utils'
 
 interface Props {
@@ -10,6 +11,7 @@ interface Props {
 }
 
 const { license, title, author, url, class: className } = Astro.props
+const locale = getLocaleFromUrl(Astro.url)
 
 // 如果没有 license，不显示组件
 if (!license) {
@@ -111,7 +113,7 @@ const currentUrl =
     <div class="flex items-start sm:items-center gap-2">
       <span class="icon-[lucide--pen-line] text-primary/70 mt-0.5 flex-shrink-0 text-sm sm:text-base"></span>
       <div class="flex-1 min-w-0">
-        <span class="text-muted-foreground/80">Author: </span>
+        <span class="text-muted-foreground/80">{t(locale, 'post.licenseAuthor')}</span>
         <span class="font-medium text-foreground/80">{author}</span>
       </div>
     </div>
@@ -119,7 +121,7 @@ const currentUrl =
     <div class="flex items-start sm:items-center gap-2">
       <span class="icon-[lucide--book-open] text-primary/70 mt-0.5 flex-shrink-0 text-sm sm:text-base"></span>
       <div class="flex-1 min-w-0">
-        <span class="text-muted-foreground/80">Post: </span>
+        <span class="text-muted-foreground/80">{t(locale, 'post.licensePost')}</span>
         <span class="font-medium text-foreground/80 break-words">{title}</span>
       </div>
     </div>
@@ -127,7 +129,7 @@ const currentUrl =
     <div class="flex items-start sm:items-center gap-2">
       <span class="icon-[lucide--link] text-primary/70 mt-0.5 flex-shrink-0 text-sm sm:text-base"></span>
       <div class="flex-1 min-w-0">
-        <span class="text-muted-foreground/80">Link: </span>
+        <span class="text-muted-foreground/80">{t(locale, 'post.licenseLink')}</span>
         <a
           href={currentUrl}
           class="font-medium text-primary/80 hover:text-primary transition-colors break-all inline-block"
@@ -142,7 +144,7 @@ const currentUrl =
     <div class="flex items-start sm:items-center gap-2">
       <span class="icon-[lucide--file-badge] text-primary/70 mt-0.5 flex-shrink-0 text-sm sm:text-base"></span>
       <div class="flex-1 min-w-0">
-        <span class="text-muted-foreground/80">License: </span>
+        <span class="text-muted-foreground/80">{t(locale, 'post.licenseLabel')}</span>
         {
           config.url ? (
             <a

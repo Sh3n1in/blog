@@ -9,7 +9,8 @@
 - **框架**：[Astro 6](https://astro.build/) + [React 19](https://react.dev/)
 - **样式**：[Tailwind CSS v4](https://tailwindcss.com/) + 自定义思源宋体（`SourceHanSerifCN-VF`）与 `Geist` / `Lexend` 排版
 - **代码高亮与增强**：Expressive Code、KaTeX 数学公式、自定义 Remark/Rehype 插件与 LQIP 渐进式图片模糊占位
-- **全文检索**：[Pagefind](https://pagefind.app/) 静态全文索引
+- **全文检索**：[Pagefind](https://pagefind.app/) 静态全文索引（自动按 `zh-cn`、`zh-tw`、`en` 三语分索引检索）
+- **多语言与边缘智能分流**：原生三语静态路由（简体 `/`、繁体 `/zh-tw/*`、英文 `/en/*`）、OpenCC 构建期简繁自动转换、全套英文译稿（`src/content/posts-en/`），配合 Vercel Edge `middleware.ts` 按「访客手动选择 → 浏览器语言 → 访问者 IP 地区（港澳台繁体 / 大陆新加坡简体 / 其他英文）」自动切换
 - **评论系统**：Gitalk（配合 Vercel Edge Function 自建无密钥泄露 OAuth Token 交换代理 `api/oauth/access_token.ts`）
 
 ## 目录结构

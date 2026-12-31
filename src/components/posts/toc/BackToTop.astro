@@ -1,4 +1,5 @@
 ---
+import { getLocaleFromUrl, t } from '~/i18n'
 import { cn } from '~/lib/utils'
 
 interface Props {
@@ -7,6 +8,7 @@ interface Props {
 }
 
 const { class: className, id = 'backToTopDesktop' } = Astro.props
+const locale = getLocaleFromUrl(Astro.url)
 ---
 
 <button
@@ -22,7 +24,7 @@ const { class: className, id = 'backToTopDesktop' } = Astro.props
     'opacity-0 invisible translate-y-4 transition-all duration-300 ease-out',
     className
   )}
-  aria-label="Back to top"
+  aria-label={t(locale, 'post.backToTop')}
 >
   <span class="icon-[ph--arrow-up] transition-transform duration-200 group-hover:-translate-y-0.5 size-4w"></span>
 </button>

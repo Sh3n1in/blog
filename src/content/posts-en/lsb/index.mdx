@@ -1,0 +1,228 @@
+---
+title: 'LSB Steganography'
+description: 'A systematic overview of LSB (Least Significant Bit) image steganography: its technical principles, the complete embedding and extraction workflow, a Python PIL implementation, and advanced strategies against statistical detection.'
+pubDate: 2025-09-28
+author: 'Sh3nL1n'
+cover: '../../posts/lsb/assets/cover.jpg'
+recommend: true
+tags: ['CTF', 'Steganography']
+license: 'CC-BY-NC-SA-4.0'
+---
+
+## Overview of LSB Steganography
+
+LSB (Least Significant Bit) steganography is a digital steganography technique that hides information by modifying the least significant bits of data in digital media (such as images, audio, or video). Because human senses usually cannot perceive these tiny changes, LSB steganography can convey secret information without attracting attention.
+
+## How LSB Steganography Works
+
+In digital systems, data is stored in binary form. Taking images as an example, the color of each pixel consists of three channels, R, G, and B, and each channel is typically represented with 8 bits (1 byte), ranging from 0 to 255.
+
+LSB steganography exploits the fact that modifying the lowest bit (bit 1) of these 8 bits has an extremely small effect on the visual appearance of the image. For example, changing a pixel value from 200 (11001000) to 201 (11001001) produces virtually no difference visible to the naked eye.
+
+By systematically modifying the LSBs of all pixels in an image, we can embed a large amount of information without noticeably changing how the image looks.
+
+## LSB Encoding (Hiding) Flowchart
+
+1. Start
+   - Determine the carrier type and capacity requirements (image resolution, number of channels, available bits)
+2. Read input
+   - Read the cover image (RGB or RGBA)
+   - Read the data to be hidden (text or a binary file)
+3. Preprocess the data (optional but recommended)
+   - Compress the data to improve the effective payload rate
+   - Apply symmetric encryption to the data (e.g., AES/SM4) and randomize the byte distribution
+   - Add an integrity check (e.g., CRC32 or HMAC)
+4. Serialize into a bit stream
+   - Write the data length into a header (e.g., 32 bits)
+   - Expand the body data byte by byte into a bit sequence
+5. Capacity check
+   - Maximum embeddable bits = number of pixels available for embedding × number of channels used per pixel
+   - If number of data bits > maximum embeddable bits → report an error and abort
+6. Choose an embedding strategy
+   - Sequential embedding: write LSBs in pixel and channel order
+   - Pseudo-random embedding (recommended): use a key-driven PRNG to generate the sequence of write indices
+7. Iterate and write
+   - For each selected pixel channel:
+     - Take the next data bit
+     - channel value = (channel value & ~1) | bit
+     - Write it back to the pixel
+   - Stop iterating early once all data has been written
+8. Output
+   - Save the stego image (in a lossless format such as PNG)
+   - Record or return write statistics (bits used, header length, etc.)
+9. End
+
+- Example pseudocode
+
+```
+input: cover_image, payload
+payload_bits = header(len(payload)) + to_bits(payload)
+assert len(payload_bits) <= capacity(cover_image)
+indices = prng_indices(key) or range(capacity)
+for i, idx in enumerate(indices):
+    if i == len(payload_bits): break
+    channel_value = get_channel(cover_image, idx)
+    set_channel(cover_image, idx, (channel_value & ~1) | payload_bits[i])
+save(cover_image, 'stego.png')
+```
+
+<aside>
+💡
+
+
+Efficiency and security tips: prefer lossless formats (PNG), enable encryption and random embedding, and increase write density in highly textured regions to reduce detectability.
+
+</aside>
+
+## Pros and Cons of LSB Steganography
+
+### Pros:
+
+- Simple to implement and easy to understand
+- Visual impact on the carrier medium is almost imperceptible
+- Can hide a relatively large amount of data
+
+### Cons:
+
+- Weak resistance to attacks; easily detected by statistical analysis
+- Very sensitive to operations such as image compression, which may cause the hidden data to be lost
+- May introduce statistical anomalies in some cases
+
+## Implementing LSB Steganography in Python
+
+Below is an example of implementing LSB steganography using Python and the PIL (Python Imaging Library) library:
+
+### 1. Hiding Information
+
+```python
+from PIL import Image
+
+def text_to_bits(text):
+    """Convert text to a bit string"""
+    bits = []
+    for char in text:
+        binary = bin(ord(char))[2:].zfill(8)  # Convert the character to 8-bit binary
+        bits.extend([int(bit) for bit in binary])
+    return bits
+
+def hide_data(image_path, message, output_path):
+    """Hide information in an image"""
+    # Open the image
+    img = Image.open(image_path)
+    width, height = img.size
+    img_data = list(img.getdata())
+    
+    # Convert the message to bits
+    binary_message = text_to_bits(message)
+    
+    # Prepend length information (32 bits) to the message
+    message_length = len(binary_message)
+    length_bits = [int(bit) for bit in bin(message_length)[2:].zfill(32)]
+    
+    binary_data = length_bits + binary_message
+    
+    if len(binary_data) > len(img_data) * 3:  # 3 channels per pixel
+        raise ValueError("Message is too long to hide in the image")
+    
+    # Modify the LSBs of the pixels
+    new_img_data = []
+    data_index = 0
+    
+    for pixel in img_data:
+        # Process the RGB channels individually
+        new_pixel = list(pixel)
+        
+        for i in range(3):  # The three RGB channels
+            if data_index < len(binary_data):
+                # Modify the least significant bit
+                new_pixel[i] = (new_pixel[i] & ~1) | binary_data[data_index]
+                data_index += 1
+            else:
+                break
+                
+        new_img_data.append(tuple(new_pixel))
+        
+        if data_index >= len(binary_data):
+            # All data has been embedded; append the remaining pixels
+            new_img_data.extend(img_data[len(new_img_data):])
+            break
+    
+    # Create a new image and save it
+    new_img = Image.new(img.mode, img.size)
+    new_img.putdata(new_img_data)
+    new_img.save(output_path)
+    
+    return f"Message successfully hidden in the image. A total of {data_index} bits were used."
+
+```
+
+### 2. Extracting Information
+
+```python
+def extract_data(image_path):
+    """Extract hidden information from an image"""
+    # Open the image
+    img = Image.open(image_path)
+    img_data = list(img.getdata())
+    
+    # Extract all LSBs
+    binary_data = []
+    for pixel in img_data:
+        for i in range(3):  # The three RGB channels
+            binary_data.append(pixel[i] & 1)
+            
+    # Extract the message length
+    length_bits = binary_data[:32]
+    message_length = int(''.join(map(str, length_bits)), 2)
+    
+    # Extract the message
+    message_bits = binary_data[32:32 + message_length]
+    
+    # Convert the bits back to characters
+    message = ""
+    for i in range(0, len(message_bits), 8):
+        if i + 8 <= len(message_bits):
+            byte = message_bits[i:i+8]
+            char = chr(int(''.join(map(str, byte)), 2))
+            message += char
+    
+    return message
+
+```
+
+### 3. Usage Example
+
+```python
+# Hide information
+result = hide_data("original_image.png", "This is a hidden message", "stego_image.png")
+print(result)
+
+# Extract information
+extracted_message = extract_data("stego_image.png")
+print("Extracted message:", extracted_message)
+
+```
+
+## Practical Applications and Security Considerations
+
+In practice, LSB steganography can be used for:
+
+- Digital watermarking
+- Covert communication
+- Copyright protection
+- Covert storage of sensitive data
+
+However, keep in mind:
+
+- Simple LSB steganography can be detected by steganalysis tools
+- Any processing of the image (such as compression or cropping) may destroy the hidden information
+- To improve security, hidden information should usually be encrypted first
+
+## Advanced LSB Steganography Techniques
+
+To enhance the security and robustness of LSB steganography, the following advanced techniques can be used:
+
+- Random distribution: instead of modifying LSBs sequentially, use a pseudo-random number generator to determine the positions to modify
+- Multi-bit steganography: modify not only the lowest bit but possibly the second-lowest bit as well, while balancing visibility
+- Adaptive LSB: dynamically adjust the embedding capacity based on the complexity of image regions
+- Combining with other steganography techniques: e.g., DCT (Discrete Cosine Transform) domain steganography

@@ -29,6 +29,13 @@ const { id, title } = Astro.props
   let observer: IntersectionObserver | null = null
   let isInitialized = false
 
+  function resolveGitalkLanguage(): string {
+    const htmlLang = document.documentElement.lang?.trim().toLowerCase() || ''
+    if (htmlLang === 'zh-tw') return 'zh-TW'
+    if (htmlLang === 'en' || htmlLang.startsWith('en-')) return 'en'
+    return 'zh-CN'
+  }
+
   function initGitalk() {
     if (!gitalk || isInitialized) return
     isInitialized = true
@@ -40,6 +47,7 @@ const { id, title } = Astro.props
 
       const id = container.dataset.id || ''
       const title = container.dataset.title || ''
+      container.innerHTML = ''
 
       const gitalkComment = new Gitalk({
         clientID: gitalk.clientID,
@@ -47,7 +55,7 @@ const { id, title } = Astro.props
         repo: gitalk.repo,
         owner: gitalk.owner,
         admin: gitalk.admin,
-        language: gitalk.language || 'zh-CN',
+        language: resolveGitalkLanguage(),
         perPage: gitalk.perPage || 5,
         pagerDirection: gitalk.pagerDirection || 'last',
         createIssueManually: gitalk.createIssueManually || false,

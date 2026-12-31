@@ -1,0 +1,31 @@
+---
+import type { Page } from 'astro'
+import { POSTS_CONFIG } from '~/config'
+import { localizePath, t, type Locale } from '~/i18n'
+import type { PostEntry } from '~/lib/data'
+import Layout from '~/layouts/Layout.astro'
+import Pagination from '~/components/base/Pagination.astro'
+import List from '~/components/posts/card/List.astro'
+import PageTitle from '~/components/base/PageTitle.astro'
+
+interface Props {
+  locale: Locale
+  page: Page<PostEntry>
+}
+
+const { locale, page } = Astro.props
+
+const title = t(locale, 'posts.title')
+const description = t(locale, 'posts.description')
+const introduce = t(locale, 'posts.introduce')
+---
+
+<Layout {title} {description}>
+  <div class="relative z-[1] py-8 pb-10 px-6 sm:px-8">
+    <PageTitle {title} {introduce} />
+    <div class="mt-12 fade-up">
+      <List posts={page.data} type={POSTS_CONFIG.postPageConfig.type} coverLayout={POSTS_CONFIG.postPageConfig?.coverLayout} />
+    </div>
+    <Pagination {page} baseUrl={localizePath('/posts', locale)} />
+  </div>
+</Layout>

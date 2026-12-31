@@ -1,86 +1,174 @@
 ---
+import { getLocaleFromUrl, localizePath } from '~/i18n/locales'
+import { t } from '~/i18n/ui'
 
+const locale = getLocaleFromUrl(Astro.url)
 ---
 
 <button
   class="inline-flex items-center text-foreground cursor-pointer hover:scale-105 size-6 origin-center"
   id="search-switch"
-  aria-label="Search"
-  title="Search (Ctrl+K)"
+  aria-label={t(locale, 'header.search')}
+  title={t(locale, 'header.searchShortcut')}
 >
-    <span class="icon-[material-symbols--manage-search] size-6"></span>
+  <span class="icon-[material-symbols--manage-search] size-6"></span>
 </button>
 
-<div id="search-mask" class="fixed z-200 hidden inset-0 bg-background/80 backdrop-blur-md dark:bg-background/90 transition-opacity duration-200 opacity-0">
+<div
+  id="search-mask"
+  class="fixed z-200 hidden inset-0 bg-background/80 backdrop-blur-md dark:bg-background/90 transition-opacity duration-200 opacity-0"
+>
   <div class="absolute left-1/2 top-20 -translate-x-1/2 transition-transform duration-300 -translate-y-4 search-panel-show">
-      <div id="search-panel" class="grid grid-rows-[auto_1fr] max-h-[80vh] w-[22rem] sm:w-[40rem] bg-background/95 dark:bg-background/95 border border-border shadow-lg dark:shadow-accent/20 overflow-hidden">
+    <div
+      id="search-panel"
+      class="grid grid-rows-[auto_1fr] max-h-[80vh] w-[22rem] sm:w-[40rem] bg-background/95 dark:bg-background/95 border border-border shadow-lg dark:shadow-accent/20 overflow-hidden"
+    >
       <div id="search-bar" class="grid grid-cols-[auto_1fr_auto_auto] items-center gap-2 px-4 h-12 border-b border-border">
         <span class="icon-[material-symbols--manage-search] size-6 text-muted-foreground"></span>
-        <label class="sr-only" for="search-input">Search</label>
+        <label class="sr-only" for="search-input">{t(locale, 'search.label')}</label>
         <input
           type="search"
           id="search-input"
           class="w-full h-8 bg-transparent outline-none text-foreground placeholder:text-muted-foreground font-normal leading-8 text-base"
-          placeholder="Search"
+          placeholder={t(locale, 'search.placeholder')}
           autocomplete="off"
         />
-        <button id="search-exact" class="inline-flex items-center gap-1 px-2 py-0.5 text-xs rounded border border-border text-muted-foreground hover:bg-accent select-none" aria-pressed="false" title="Exact Match">
-          Exact
+        <button
+          id="search-exact"
+          class="inline-flex items-center gap-1 px-2 py-0.5 text-xs rounded border border-border text-muted-foreground hover:bg-accent select-none"
+          aria-pressed="false"
+          title={t(locale, 'search.exactTitle')}
+        >
+          {t(locale, 'search.exact')}
         </button>
         <kbd class="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 text-xs text-muted-foreground bg-muted rounded">ESC</kbd>
       </div>
-      <div id="search-results" class="overflow-y-auto no-scrollbar p-1 sm:p-2 overscroll-contain" data-base="/"></div>
+      <div
+        id="search-results"
+        class="overflow-y-auto no-scrollbar p-1 sm:p-2 overscroll-contain"
+        data-base={localizePath('/', locale)}
+        data-msg-type={t(locale, 'search.typeToSearch')}
+        data-msg-empty={t(locale, 'search.noResults')}
+        data-msg-dev={t(locale, 'search.devMode')}
+      >
+      </div>
     </div>
   </div>
 </div>
 
 <script>
-  const searchInput = document.getElementById('search-input') as HTMLInputElement
-  const searchMask = document.getElementById('search-mask')
-  const searchSwitch = document.getElementById('search-switch')
-  const searchResults = document.getElementById('search-results')
-  const exactToggle = document.getElementById('search-exact') as HTMLButtonElement | null
+  interface PagefindModule {
+    options: (opts: Record<string, unknown>) => Promise<void>
+    init: () => Promise<void>
+    destroy?: () => Promise<void>
+    debouncedSearch: (query: string, options?: Record<string, unknown>, debounceMs?: number) => Promise<any>
+    search: (query: string, options?: Record<string, unknown>) => Promise<any>
+  }
+
+  declare global {
+    interface Window {
+      pagefind?: PagefindModule
+      __pagefindLang?: string
+    }
+  }
 
   // 并发控制：用于丢弃过期的搜索结果
   let searchReqId = 0
 
   // 精确模式状态（持久化）
   let exactMode = false
-  try { exactMode = localStorage.getItem('search-exact') === '1' } catch {}
-  const updateExactUI = () => {
-    if (!exactToggle) return
-    exactToggle.setAttribute('aria-pressed', exactMode ? 'true' : 'false')
-    if (exactMode) {
-      exactToggle.classList.add('bg-accent')
-      exactToggle.classList.remove('text-muted-foreground')
-    } else {
-      exactToggle.classList.remove('bg-accent')
-      exactToggle.classList.add('text-muted-foreground')
+  try {
+    exactMode = localStorage.getItem('search-exact') === '1'
+  } catch {}
+
+  function normalizePagefindLang(rawLang?: string | null): 'zh-cn' | 'zh-tw' | 'en' {
+    const lower = (rawLang || '').trim().toLowerCase()
+    if (lower.startsWith('en')) return 'en'
+    if (lower === 'zh-tw' || lower === 'zh-hk' || lower === 'zh-hant') return 'zh-tw'
+    return 'zh-cn'
+  }
+
+  let pagefindSyncPromise: Promise<PagefindModule> | null = null
+
+  async function ensurePagefind(): Promise<PagefindModule> {
+    if (pagefindSyncPromise) {
+      await pagefindSyncPromise
+    }
+
+    const activeLang = normalizePagefindLang(document.documentElement.lang)
+    if (window.pagefind && window.__pagefindLang === activeLang) {
+      return window.pagefind
+    }
+
+    pagefindSyncPromise = (async () => {
+      if (!window.pagefind) {
+        const dynamicImport = new Function('url', 'return import(url)') as (url: string) => Promise<PagefindModule>
+        window.pagefind = await dynamicImport('/pagefind/pagefind.js')
+      }
+
+      if (window.__pagefindLang && window.__pagefindLang !== activeLang) {
+        await window.pagefind.destroy?.()
+      }
+
+      await window.pagefind.options({
+        excerptLength: 20,
+        showSubResults: true,
+      })
+      await window.pagefind.init()
+      window.__pagefindLang = activeLang
+      return window.pagefind
+    })()
+
+    try {
+      return await pagefindSyncPromise
+    } finally {
+      pagefindSyncPromise = null
     }
   }
-  updateExactUI()
-  exactToggle?.addEventListener('click', () => {
-    exactMode = !exactMode
-    try { localStorage.setItem('search-exact', exactMode ? '1' : '0') } catch {}
-    updateExactUI()
-    // 模式变更后立刻重新检索
-    searchInput?.dispatchEvent(new Event('input'))
-  })
 
-  // 声明 pagefind 类型
-  declare const pagefind: any
+  function getSearchElements() {
+    return {
+      searchInput: document.getElementById('search-input') as HTMLInputElement | null,
+      searchMask: document.getElementById('search-mask'),
+      searchSwitch: document.getElementById('search-switch'),
+      searchResults: document.getElementById('search-results'),
+      exactToggle: document.getElementById('search-exact') as HTMLButtonElement | null,
+    }
+  }
 
-  // 打开搜索面板
-  const openSearch = () => {
+  function renderStatusMessage(container: HTMLElement | null, iconClass: string, message: string) {
+    if (!container) return
+    const item = document.createElement('div')
+    item.className = 'search-results-item py-8'
+
+    const row = document.createElement('div')
+    row.className = 'flex items-center justify-center gap-2 select-none'
+
+    const icon = document.createElement('span')
+    icon.className = `${iconClass} size-5 text-muted-foreground`
+
+    const text = document.createElement('span')
+    text.className = 'text-muted-foreground'
+    text.textContent = message
+
+    row.append(icon, text)
+    item.appendChild(row)
+    container.appendChild(item)
+  }
+
+  function openSearch() {
+    const { searchMask, searchInput } = getSearchElements()
     searchMask?.classList.remove('hidden')
     searchMask?.offsetHeight
     searchMask?.classList.remove('opacity-0')
     searchInput?.focus()
-    // 移除了 document.body.style.overflow = 'hidden'
+    if (import.meta.env.PROD) {
+      ensurePagefind().catch(() => {})
+    }
   }
 
-  // 关闭搜索面板
-  const closeSearch = () => {
+  function closeSearch() {
+    const { searchMask, searchInput, searchResults } = getSearchElements()
     searchMask?.classList.add('opacity-0')
     if (searchInput) searchInput.value = ''
     if (searchResults) searchResults.innerHTML = ''
@@ -89,80 +177,50 @@
     }, 200)
   }
 
-  const closeSearchIn = () => {
+  function closeSearchImmediately() {
+    const { searchMask, searchInput, searchResults } = getSearchElements()
     searchMask?.classList.add('opacity-0')
     if (searchInput) searchInput.value = ''
     if (searchResults) searchResults.innerHTML = ''
-      searchMask?.classList.add('hidden')
+    searchMask?.classList.add('hidden')
   }
 
-  // 点击开关
-  searchSwitch?.addEventListener('click', openSearch)
-
-  // 点击遮罩层关闭
-  searchMask?.addEventListener('click', (e) => {
-    if (e.target === searchMask) closeSearch()
-  })
-
-  // 快捷键支持
-  document.addEventListener('keydown', (e) => {
-    // ESC关闭
-    if (e.key === 'Escape') closeSearch()
-    // Ctrl+K 切换
-    if (e.ctrlKey && e.key.toLowerCase() === 'k') {
-      e.preventDefault()
-      if (searchMask?.classList.contains('hidden')) {
-        openSearch()
-      } else {
-        closeSearch()
-      }
-    }
-  })
-
-  // input event
-  const handleInput = async (e: Event) => {
+  async function handleInput(e: Event) {
+    const { searchInput, searchResults } = getSearchElements()
     if (searchResults) {
       searchResults.innerHTML = ''
     }
+
+    const msgType = searchResults?.dataset.msgType || 'Type to search'
+    const msgEmpty = searchResults?.dataset.msgEmpty || 'No results found'
+    const msgDev = searchResults?.dataset.msgDev || 'No results in development mode'
+
     const target = e.target as HTMLInputElement
     const q = target.value.trim()
     const reqId = ++searchReqId
+
     if (q === '') {
-      const tip = document.createElement('div')
-      tip.className = 'search-results-item py-8'
-      tip.innerHTML = `
-        <div class="flex items-center justify-center gap-2 select-none">
-          <span class="icon-[material-symbols--keyboard] size-5 text-muted-foreground"></span>
-          <span class="text-muted-foreground">Type to search</span>
-        </div>
-      `
-      searchResults?.appendChild(tip)
+      renderStatusMessage(searchResults, 'icon-[material-symbols--keyboard]', msgType)
       return
     }
+
     if (import.meta.env.PROD) {
+      const pf = await ensurePagefind()
       const pagefindQuery = exactMode ? `"${q}"` : q
-      const search = await pagefind.debouncedSearch(pagefindQuery)
+      const search = await pf.debouncedSearch(pagefindQuery)
 
       // 如果期间产生了新的请求，丢弃本次结果，避免重复提示或错位渲染
       if (reqId !== searchReqId || searchInput?.value.trim() !== q) return
 
-      // 添加结果长度判断
       if (!search?.results || search.results.length === 0) {
-        const noResults = document.createElement('div')
-        noResults.className = 'search-results-item py-8'
-        noResults.innerHTML = `
-          <div class="flex items-center justify-center gap-2 select-none">
-            <span class="icon-[material-symbols--help-outline] size-5 text-muted-foreground"></span>
-            <span class="text-muted-foreground">No results found</span>
-          </div>
-        `
-        searchResults?.appendChild(noResults)
+        renderStatusMessage(searchResults, 'icon-[material-symbols--help-outline]', msgEmpty)
         return
       }
 
-      if(search?.results){
-        for (const result of search?.results) {
+      for (const result of search.results) {
         const data = await result.data()
+        if (reqId !== searchReqId || searchInput?.value.trim() !== q) return
+
         // 显示主结果
         const resultItem = document.createElement('a')
         resultItem.href = data.url
@@ -171,17 +229,16 @@
           <div class="search-results-title">${data.meta.title}</div>
           <div class="search-results-excerpt">${data.excerpt}</div>
         `
-        resultItem.addEventListener('click', closeSearchIn)
+        resultItem.addEventListener('click', closeSearchImmediately)
         searchResults?.appendChild(resultItem)
 
         // 显示子结果（如果有）
         if (data.sub_results) {
           for (const subResult of data.sub_results) {
-            if (subResult.excerpt === data.excerpt) continue;
+            if (subResult.excerpt === data.excerpt) continue
 
-            const cleanTitle = subResult.title.replace(/\s*[Hh][1-6]$/g, '');
-
-            if (!cleanTitle) continue; // 跳过空标题
+            const cleanTitle = subResult.title.replace(/\s*[Hh][1-6]$/g, '')
+            if (!cleanTitle) continue
 
             const subItem = document.createElement('a')
             subItem.href = subResult.url
@@ -190,42 +247,82 @@
               <div class="search-results-title text-sm opacity-80">${cleanTitle}</div>
               <div class="search-results-excerpt text-xs">${subResult.excerpt}</div>
             `
-            subItem.addEventListener('click', closeSearchIn)
+            subItem.addEventListener('click', closeSearchImmediately)
             searchResults?.appendChild(subItem)
           }
         }
       }
-      }
     } else {
-      const noResults = document.createElement('div')
-      noResults.className = 'search-results-item py-8'
-      noResults.innerHTML = `
-        <div class="flex items-center justify-center gap-2 select-none">
-          <span class="icon-[material-symbols--help-outline] size-5 text-muted-foreground"></span>
-          <span class="text-muted-foreground">No results in development mode</span>
-        </div>
-      `
-      searchResults?.appendChild(noResults)
+      renderStatusMessage(searchResults, 'icon-[material-symbols--help-outline]', msgDev)
     }
   }
 
-  searchInput?.addEventListener('input', handleInput)
-</script>
+  function bindSearchUI() {
+    const { searchInput, searchMask, searchSwitch, exactToggle } = getSearchElements()
 
-{import.meta.env.PROD &&
-  <script is:inline define:vars={{scriptUrl: ('/pagefind/pagefind.js')}}>
-    async function loadPagefind() {
-      const pagefind = await import(scriptUrl)
+    const updateExactUI = () => {
+      if (!exactToggle) return
+      exactToggle.setAttribute('aria-pressed', exactMode ? 'true' : 'false')
+      if (exactMode) {
+        exactToggle.classList.add('bg-accent')
+        exactToggle.classList.remove('text-muted-foreground')
+      } else {
+        exactToggle.classList.remove('bg-accent')
+        exactToggle.classList.add('text-muted-foreground')
+      }
+    }
+    updateExactUI()
 
-      await pagefind.options({
-        'excerptLength': 20,
-        'showSubResults': true,
+    if (exactToggle && exactToggle.dataset.bound !== 'true') {
+      exactToggle.dataset.bound = 'true'
+      exactToggle.addEventListener('click', () => {
+        exactMode = !exactMode
+        try {
+          localStorage.setItem('search-exact', exactMode ? '1' : '0')
+        } catch {}
+        updateExactUI()
+        searchInput?.dispatchEvent(new Event('input'))
       })
-
-      pagefind.init()
-      window.pagefind = pagefind
-      pagefind.search('')
     }
 
-    if (!window.pagefind) loadPagefind()
-  </script>}
+    if (searchSwitch && searchSwitch.dataset.bound !== 'true') {
+      searchSwitch.dataset.bound = 'true'
+      searchSwitch.addEventListener('click', openSearch)
+    }
+
+    if (searchMask && searchMask.dataset.bound !== 'true') {
+      searchMask.dataset.bound = 'true'
+      searchMask.addEventListener('click', (e) => {
+        if (e.target === searchMask) closeSearch()
+      })
+    }
+
+    if (searchInput && searchInput.dataset.bound !== 'true') {
+      searchInput.dataset.bound = 'true'
+      searchInput.addEventListener('input', handleInput)
+    }
+
+    if (import.meta.env.PROD) {
+      ensurePagefind().catch(() => {})
+    }
+  }
+
+  // 全局快捷键支持（Ctrl+K / Cmd+K / Escape）
+  document.addEventListener('keydown', (e) => {
+    const { searchMask } = getSearchElements()
+    if (e.key === 'Escape' && searchMask && !searchMask.classList.contains('hidden')) {
+      closeSearch()
+    }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+      e.preventDefault()
+      if (!searchMask || searchMask.classList.contains('hidden')) {
+        openSearch()
+      } else {
+        closeSearch()
+      }
+    }
+  })
+
+  bindSearchUI()
+  document.addEventListener('astro:page-load', bindSearchUI)
+</script>

@@ -1,43 +1,61 @@
 ---
-import { HEADER_LINKS } from '~/config'
+import { HEADER_LINKS, SITE } from '~/config'
+import { getLocaleFromUrl, localizePath } from '~/i18n/locales'
+import { t, type UIKey } from '~/i18n/ui'
 import ThemeToggle from '~/components/theme/ThemeToggle'
 import HeaderGradient from '~/components/theme/HeaderGradient.astro'
 import SectionDivider from '~/components/base/SectionDivider.astro'
 import HeaderLink from '~/components/base/HeaderLink.astro'
 import SearchSwitch from '~/components/base/SearchSwitch.astro'
+import LanguageSwitcher from '~/components/base/LanguageSwitcher.astro'
 import { Image } from 'astro:assets'
 import favicon from '../../public/favicon.svg'
+
+const locale = getLocaleFromUrl(Astro.url)
+
+const NAV_KEY_MAP: Record<string, UIKey> = {
+  Home: 'nav.home',
+  Posts: 'nav.posts',
+  Projects: 'nav.projects',
+  Tags: 'nav.tags',
+  Photos: 'nav.photos',
+}
 ---
 
 <HeaderGradient />
 <header>
   <div class="mx-auto global-layout-width flex justify-between px-6 sm:px-8 py-4 lg:px-8">
-    <div class="flex gap-3 sm:gap-6 items-center flex-shrink-0">
-      <a href="/" class="pointer-events-auto select-none" transition:persist>
-        <Image src={favicon} width={1000} height={1000} alt="Sh3nL1n's Blog" class="w-8 h-8" densities={[1, 2]} loading="eager" />
+    <div class="flex gap-2 sm:gap-6 items-center flex-shrink-0">
+      <a href={localizePath('/', locale)} class="pointer-events-auto select-none" aria-label={SITE.title}>
+        <Image src={favicon} width={1000} height={1000} alt={SITE.title} class="w-8 h-8" densities={[1, 2]} loading="eager" />
       </a>
-      <div class="flex gap-1">
+      <div class="flex gap-0.5 sm:gap-1">
         {
-          HEADER_LINKS.map((link) => (
-            <HeaderLink href={link.url} background>
-              {link.name}
-            </HeaderLink>
-          ))
+          HEADER_LINKS.map((link) => {
+            const labelKey = NAV_KEY_MAP[link.name]
+            const label = labelKey ? t(locale, labelKey) : link.name
+            return (
+              <HeaderLink href={localizePath(link.url, locale)} background>
+                {label}
+              </HeaderLink>
+            )
+          })
         }
       </div>
     </div>
-    <div class="flex gap-2 items-center" transition:persist="header-theme-toggle">
+    <div class="flex gap-1.5 sm:gap-2 items-center">
       <SearchSwitch />
+      <LanguageSwitcher />
       <a
-        href="/atom.xml"
+        href={localizePath('/atom.xml', locale)}
         target="_blank"
         class="inline-flex items-center hover:scale-105 size-5 origin-center"
-        aria-label="RSS Feed"
-        title="RSS Feed"
+        aria-label={t(locale, 'header.rss')}
+        title={t(locale, 'header.rss')}
       >
         <span class="icon-[material-symbols--rss-feed] size-5"></span>
       </a>
-      <ThemeToggle client:load />
+      <ThemeToggle client:load ariaLabel={t(locale, 'theme.toggle')} />
     </div>
   </div>
   <div class="relative global-layout-width mx-auto pointer-events-none">

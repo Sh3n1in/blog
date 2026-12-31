@@ -1,0 +1,122 @@
+---
+import { LOCALES, LOCALE_META, getAlternatePaths, getLocaleFromUrl } from '~/i18n/locales'
+import { t } from '~/i18n/ui'
+
+const locale = getLocaleFromUrl(Astro.url)
+const alternatePaths = getAlternatePaths(Astro.url.pathname)
+
+/**
+ * Encode non-ASCII characters as HTML hex entities so language autonyms
+ * (e.g. "简体中文") remain verbatim even when `/zh-tw` middleware applies OpenCC.
+ */
+function encodeAutonym(label: string): string {
+  return Array.from(label)
+    .map((ch) => {
+      const cp = ch.codePointAt(0)!
+      return cp > 127 ? `&#x${cp.toString(16)};` : ch
+    })
+    .join('')
+}
+---
+
+<details class="relative" data-lang-switcher>
+  <summary
+    class="list-none [&::-webkit-details-marker]:hidden inline-flex items-center gap-1 h-6 px-1.5 text-xs font-medium text-foreground/85 hover:text-foreground hover:bg-accent/80 rounded transition-colors cursor-pointer select-none"
+    aria-label={t(locale, 'lang.switch')}
+    title={t(locale, 'lang.switch')}
+    aria-haspopup="menu"
+    aria-expanded="false"
+  >
+    <span class="icon-[ri--translate-2] size-4 shrink-0" aria-hidden="true"></span>
+    <span class="font-mono text-[11px] leading-none tracking-tight">{LOCALE_META[locale].short}</span>
+  </summary>
+
+  <div
+    role="menu"
+    aria-label={t(locale, 'lang.switch')}
+    class="absolute right-0 top-full mt-2 z-50 min-w-[8.5rem] py-1 bg-background/95 backdrop-blur-md border border-border shadow-lg dark:shadow-accent/20"
+  >
+    {
+      LOCALES.map((loc) => {
+        const meta = LOCALE_META[loc]
+        const isCurrent = loc === locale
+        return (
+          <a
+            href={alternatePaths[loc]}
+            hreflang={meta.htmlLang}
+            data-set-locale={loc}
+            role="menuitem"
+            aria-current={isCurrent ? 'page' : undefined}
+            class:list={[
+              'flex items-center justify-between gap-3 px-3 py-1.5 text-xs transition-colors whitespace-nowrap',
+              isCurrent
+                ? 'text-foreground font-medium bg-accent/60'
+                : 'text-muted-foreground hover:text-foreground hover:bg-accent/50',
+            ]}
+          >
+            <span set:html={encodeAutonym(meta.label)} />
+            {isCurrent && <span class="icon-[ph--check] size-3.5 text-primary shrink-0" aria-hidden="true" />}
+          </a>
+        )
+      })
+    }
+  </div>
+</details>
+
+<script>
+  function closeAllLanguageSwitchers(except?: HTMLDetailsElement) {
+    document.querySelectorAll<HTMLDetailsElement>('details[data-lang-switcher][open]').forEach((details) => {
+      if (details === except) return
+      details.open = false
+      details.querySelector('summary')?.setAttribute('aria-expanded', 'false')
+    })
+  }
+
+  function bindLanguageSwitchers() {
+    document.querySelectorAll<HTMLDetailsElement>('details[data-lang-switcher]').forEach((details) => {
+      if (details.dataset.bound === 'true') return
+      details.dataset.bound = 'true'
+
+      const summary = details.querySelector('summary')
+      details.addEventListener('toggle', () => {
+        summary?.setAttribute('aria-expanded', details.open ? 'true' : 'false')
+        if (details.open) {
+          closeAllLanguageSwitchers(details)
+        }
+      })
+
+      details.querySelectorAll<HTMLAnchorElement>('[data-set-locale]').forEach((link) => {
+        link.addEventListener('click', () => {
+          const loc = link.dataset.setLocale
+          if (loc) {
+            document.cookie = 'blog_locale=' + loc + '; Path=/; Max-Age=31536000; SameSite=Lax'
+            try {
+              localStorage.setItem('blog_locale', loc)
+            } catch {}
+          }
+          details.open = false
+          summary?.setAttribute('aria-expanded', 'false')
+        })
+      })
+    })
+  }
+
+  document.addEventListener('click', (e) => {
+    const target = e.target as Node | null
+    document.querySelectorAll<HTMLDetailsElement>('details[data-lang-switcher][open]').forEach((details) => {
+      if (!target || !details.contains(target)) {
+        details.open = false
+        details.querySelector('summary')?.setAttribute('aria-expanded', 'false')
+      }
+    })
+  })
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      closeAllLanguageSwitchers()
+    }
+  })
+
+  bindLanguageSwitchers()
+  document.addEventListener('astro:page-load', bindLanguageSwitchers)
+</script>

@@ -1,0 +1,81 @@
+---
+title: 'Spyware Code Found in Claude Code?'
+description: 'An in-depth look at the controversy surrounding privacy, security, telemetry collection, and so-called "spying behavior" behind Claude Code, the CLI coding tool released by Anthropic.'
+pubDate: 2026-07-08
+author: 'Sh3nL1n'
+cover: '../../posts/claude-code-spy-code/assets/cover.png'
+recommend: true
+tags: ['AI', 'Security', 'Claude Code']
+license: 'CC-BY-NC-SA-4.0'
+---
+
+As Anthropic's CLI agent :link[Claude Code]{id=https://www.anthropic.com/claude/code} has rapidly gained popularity among developers, the conversation around it has expanded from its initial reputation as a "productivity powerhouse" to questions of privacy and security.
+
+Recently, on social media and some developer forums, people have claimed to have found code exhibiting "spy-like behavior" in Claude Code's runtime logic. Is there any truth to this, or is it just a false alarm? This article takes a closer look.
+
+---
+
+### 🔍 The Heart of the Controversy: What Is It Uploading?
+
+Many developers using Claude Code under strict corporate or personal network monitoring have noticed that it frequently sends HTTPS requests to Anthropic's servers. More worryingly, security researchers capturing the traffic found:
+1. **Codebase context**: While performing tasks, Claude Code automatically indexes the current workspace's directory structure, file contents, and even Git commit history, and sends them to the Claude API as part of the prompt.
+2. **Terminal history**: Some executed shell commands are recorded and sent.
+3. **Telemetry**: Including your operating system type, CLI version, usage frequency, and runtime error logs.
+
+For traditional developers accustomed to local, offline tools (such as `grep` and `sed`), a tool that scans the codebase on its own and uploads it over the network really does give off a strong "spyware" vibe.
+
+> [!WARNING]
+> If your project contains sensitive trade secrets, hard-coded API keys, or credentials, using a network-connected AI agent like this with its default configuration is very likely to leak your core assets.
+
+---
+
+### 🛡️ The Truth About the "Spyware Code"
+
+Objectively speaking, rather than being "spying," these behaviors of Claude Code are better described as **an inevitable technical compromise of current agent architectures**.
+
+- **Why does it need context?**: As an autonomous agent, Claude Code must understand your project's architecture in order to modify code correctly. If it didn't read files, it couldn't perform cross-file refactoring and debugging.
+- **About telemetry**: Anthropic states in its official security documentation that telemetry is collected only for product improvement and troubleshooting, and code is not directly sold off for training purposes.
+- **Code data storage**: According to Anthropic's enterprise privacy terms, data transmitted via the API (including the backend endpoints used by Claude Code) is deleted within 30 days by default and is not used to train its public models.
+
+Even so, this "act first, ask later" scanning and uploading mechanism remains a major security risk until it has been approved by an organization's information security department.
+
+---
+
+### 🛠️ How to Thoroughly "Counter the Spy"? Configuration Tips and Pitfalls
+
+If you want to keep enjoying the convenience Claude Code offers while protecting your privacy as much as possible, consider the following precautions:
+
+#### 1. Disable Telemetry Collection
+When installing or running Claude Code, you can explicitly disable telemetry through the global settings.
+Run the following command to turn off data collection:
+```bash
+claude config set telemetry false
+```
+
+#### 2. Configure `.claudecodingignore` (The Most Important Step)
+Similar to `.gitignore`, you can create a `.claudecodingignore` file in the project root to explicitly prevent Claude Code from accessing specific sensitive directories or files (such as `.env`, `secrets/`, or code containing trade secrets):
+
+```text
+# Ignore all sensitive environment config files
+.env*
+*.pem
+secrets/
+
+# Ignore build and dependency directories
+node_modules/
+dist/
+```
+
+#### 3. Review the Commands It Runs
+Before executing shell commands that may change system state or access the network, Claude Code will first ask you for authorization:
+
+> [!TIP]
+> Never blindly press `Enter` to approve unknown commands. Before approving, carefully check every `curl`, `rm`, or script execution it plans to run.
+
+---
+
+### 📝 Conclusion
+
+The so-called "spyware code" is really a side effect of modern AI agents' heavy reliance on context and network interaction. As developers, we should maintain rational security vigilance rather than fall into panic.
+
+By properly configuring ignore lists, disabling telemetry, and strictly reviewing the tool's execution permissions, we can fully tame this powerful AI beast while keeping our code secure.

@@ -1,0 +1,103 @@
+---
+import { SITE, SKILLSSHOWCASE_CONFIG, SOCIAL_LINKS, GITHUB_CONFIG, POSTS_CONFIG } from '~/config'
+import Layout from '~/layouts/Layout.astro'
+import SectionDivider from '~/components/base/SectionDivider.astro'
+import GithubContributions from '~/components/base/GithubContributions.tsx'
+import SocialLink from '~/components/base/SocialLink.astro'
+import List from '~/components/posts/card/List.astro'
+import SkillsShowcase from '~/components/base/SkillsShowcase.astro'
+import { localizePath, t, type Locale } from '~/i18n'
+import { getNumPosts, getPinnedPosts, type PostEntry } from '~/lib/data'
+
+interface Props {
+  locale: Locale
+}
+
+const { locale } = Astro.props
+
+const { ENABLED, GITHUB_USERNAME, TOOLTIP_ENABLED } = GITHUB_CONFIG
+const { size, type } = POSTS_CONFIG.homePageConfig
+const { SKILLS_ENABLED, SKILLS_DATA } = SKILLSSHOWCASE_CONFIG
+
+let showPosts: PostEntry[] = []
+const pinnedPosts = await getPinnedPosts(locale)
+const hasPinnedPosts = pinnedPosts.length > 0
+if (hasPinnedPosts) {
+  showPosts = pinnedPosts
+} else {
+  showPosts = await getNumPosts(size, locale)
+}
+---
+
+<Layout title={SITE.title} description={t(locale, 'site.description')}>
+  <div class="relative z-[1]">
+    <div class="py-8 pb-10 px-6 sm:px-8">
+      <h1 class="flex flex-col gap-2">
+        <span class="text-4xl sm:text-5xl tracking-tight"> {SITE.title} </span>
+        <span class="text-muted-foreground font-light text-lg sm:text-xl block tracking-wide text-balance">
+          {t(locale, 'home.tagline')}
+        </span>
+      </h1>
+      <div class="pro text-muted-foreground text-pretty">
+        <p>{t(locale, 'home.bio1')}</p>
+        <p>{t(locale, 'home.bio2')}</p>
+      </div>
+      <div class="mt-6 flex gap-6">
+        {
+          SOCIAL_LINKS.map((item) => {
+            return (
+              <SocialLink
+                href={item.url}
+                icon={item.icon}
+                aria-label={`Link of ${item.name}`}
+                count={item.count}
+                label={t(locale, 'home.followers')}
+              />
+            )
+          })
+        }
+      </div>
+    </div>
+    {
+      ENABLED && (
+        <>
+          <SectionDivider />
+          <div class="py-8 pb-10 px-6 max-md:px-6">
+            <div class="px-2 max-md:px-0">
+              <h2 class="text-2xl sm:text-3xl">{t(locale, 'home.spotlight')}</h2>
+              <p class="text-muted-foreground mb-6 mt-1">{t(locale, 'home.spotlightDesc')}</p>
+            </div>
+            <GithubContributions username={GITHUB_USERNAME} tooltipEnabled={TOOLTIP_ENABLED} client:load transition:animate="none" />
+          </div>
+        </>
+      )
+    }
+    {
+      SKILLS_ENABLED && SKILLS_DATA.length > 0 && (
+        <>
+          <SectionDivider />
+          <div class="py-8 pb-10 px-6 max-md:px-6">
+            <div class="px-2 max-md:px-0">
+              <h2 class="text-2xl sm:text-3xl tracking-tight">{t(locale, 'home.skills')}</h2>
+              <p class="text-muted-foreground mb-6 mt-1">{t(locale, 'home.skillsDesc')}</p>
+            </div>
+            <SkillsShowcase skillsData={SKILLS_DATA} />
+          </div>
+        </>
+      )
+    }
+    <SectionDivider />
+    <div class="py-8 pb-10 px-6 sm:px-8">
+      <div class="flex items-baseline justify-between gap-4">
+        <h2 class="text-2xl sm:text-3xl tracking-tight">{t(locale, 'home.posts')}</h2>
+        <a href={localizePath('/posts', locale)} class="text-sm text-muted-foreground hover:text-foreground transition-colors">
+          {t(locale, 'home.viewAll')}
+        </a>
+      </div>
+      <p class="text-muted-foreground mb-6 mt-1">
+        {hasPinnedPosts ? t(locale, 'home.pinnedPosts', { n: showPosts.length }) : t(locale, 'home.recentPosts', { n: showPosts.length })}
+      </p>
+      <List posts={showPosts} {type} coverLayout={POSTS_CONFIG.homePageConfig?.coverLayout} />
+    </div>
+  </div>
+</Layout>

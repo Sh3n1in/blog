@@ -3,6 +3,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { AstroIntegration } from 'astro'
+import { toTraditional } from '../src/i18n/opencc'
 
 export const PBKDF2_ITERATIONS = 210_000
 const SALT_BYTES = 16
@@ -227,7 +228,7 @@ interface ParsedFrontmatterPost {
   bodySnippet?: string
 }
 
-function scanEncryptedPostsFromSource(postsDir: string): ParsedFrontmatterPost[] {
+function scanPostsFromSource(postsDir: string): ParsedFrontmatterPost[] {
   if (!fs.existsSync(postsDir)) return []
   const results: ParsedFrontmatterPost[] = []
 
@@ -268,7 +269,66 @@ function scanEncryptedPostsFromSource(postsDir: string): ParsedFrontmatterPost[]
   }
 
   walk(postsDir)
-  return results.filter((p) => !p.draft && p.encrypted)
+  return results.filter((p) => !p.draft)
+}
+
+interface EncryptedAuditTarget {
+  slug: string
+  password?: string
+  snippets: string[]
+  hasZhSource: boolean
+  hasEnEncryptedSource: boolean
+}
+
+function collectEncryptedAuditTargets(rootDir: string): EncryptedAuditTarget[] {
+  const zhPosts = scanPostsFromSource(path.join(rootDir, 'src/content/posts'))
+  const enPosts = scanPostsFromSource(path.join(rootDir, 'src/content/posts-en'))
+
+  const bySlug = new Map<string, EncryptedAuditTarget>()
+
+  const addSnippet = (target: EncryptedAuditTarget, snippet?: string) => {
+    if (!snippet || snippet.length < 10) return
+    if (!target.snippets.includes(snippet)) {
+      target.snippets.push(snippet)
+    }
+  }
+
+  for (const zh of zhPosts) {
+    if (!zh.encrypted) continue
+    const target: EncryptedAuditTarget = {
+      slug: zh.slug,
+      password: zh.password,
+      snippets: [],
+      hasZhSource: true,
+      hasEnEncryptedSource: false,
+    }
+    addSnippet(target, zh.bodySnippet)
+    if (zh.bodySnippet) {
+      addSnippet(target, toTraditional(zh.bodySnippet))
+    }
+    bySlug.set(zh.slug, target)
+  }
+
+  for (const en of enPosts) {
+    const existing = bySlug.get(en.slug)
+    if (existing) {
+      if (!existing.password && en.password) existing.password = en.password
+      if (en.encrypted) existing.hasEnEncryptedSource = true
+      addSnippet(existing, en.bodySnippet)
+    } else if (en.encrypted) {
+      const target: EncryptedAuditTarget = {
+        slug: en.slug,
+        password: en.password,
+        snippets: [],
+        hasZhSource: false,
+        hasEnEncryptedSource: true,
+      }
+      addSnippet(target, en.bodySnippet)
+      bySlug.set(en.slug, target)
+    }
+  }
+
+  return Array.from(bySlug.values())
 }
 
 function decodeHtmlEntitiesMinimal(str: string): string {
@@ -281,9 +341,9 @@ function decodeHtmlEntitiesMinimal(str: string): string {
 }
 
 /**
- * Astro 构建集成插件：在 `astro:build:done` 阶段自动审计所有加密文章静态产物：
- * 1. 校验加密文章 HTML 中存在合法的 AES-256-GCM 密文信封且可通过密钥无损解密回环；
- * 2. 校验静态 HTML、rss.xml、atom.xml 中均未泄露明文正文片段或访问密码。
+ * Astro 构建集成插件：在 `astro:build:done` 阶段自动审计所有语言下的加密文章静态产物：
+ * 1. 校验各语言（zh-cn / zh-tw / en）加密文章 HTML 中均存在合法的 AES-256-GCM 密文信封且可通过密钥无损解密回环；
+ * 2. 校验所有语言的静态 HTML、rss.xml、atom.xml 中均未泄露明文正文片段（含简/繁/英）或访问密码。
  */
 export function astroPostEncrypt(): AstroIntegration {
   return {
@@ -291,61 +351,122 @@ export function astroPostEncrypt(): AstroIntegration {
     hooks: {
       'astro:build:done': async ({ dir, logger }) => {
         const distDir = fileURLToPath(dir)
-        const postsSourceDir = path.resolve(process.cwd(), 'src/content/posts')
-        const encryptedPosts = scanEncryptedPostsFromSource(postsSourceDir)
+        const encryptedPosts = collectEncryptedAuditTargets(process.cwd())
 
         if (encryptedPosts.length === 0) {
           logger.info('Ready (0 encrypted posts in current build).')
           return
         }
 
-        const rssPath = path.join(distDir, 'rss.xml')
-        const atomPath = path.join(distDir, 'atom.xml')
-        const rssXml = fs.existsSync(rssPath) ? fs.readFileSync(rssPath, 'utf8') : ''
-        const atomXml = fs.existsSync(atomPath) ? fs.readFileSync(atomPath, 'utf8') : ''
+        const feedRelCandidates = [
+          'rss.xml',
+          'atom.xml',
+          path.join('zh-tw', 'rss.xml'),
+          path.join('zh-tw', 'atom.xml'),
+          path.join('en', 'rss.xml'),
+          path.join('en', 'atom.xml'),
+        ]
+        const feeds: { label: string; content: string }[] = []
+        for (const relFeed of feedRelCandidates) {
+          const feedPath = path.join(distDir, relFeed)
+          if (fs.existsSync(feedPath) && fs.statSync(feedPath).isFile()) {
+            feeds.push({
+              label: relFeed.replace(/\\/g, '/'),
+              content: fs.readFileSync(feedPath, 'utf8'),
+            })
+          }
+        }
+
+        const hasZhTwPostsDir = fs.existsSync(path.join(distDir, 'zh-tw', 'posts'))
+        const hasEnPostsDir = fs.existsSync(path.join(distDir, 'en', 'posts'))
+        let verifiedHtmlVariants = 0
 
         for (const post of encryptedPosts) {
-          const htmlCandidates = [
-            path.join(distDir, 'posts', post.slug, 'index.html'),
-            path.join(distDir, 'posts', `${post.slug}.html`),
-          ]
-          const htmlPath = htmlCandidates.find((p) => fs.existsSync(p))
-          if (!htmlPath) {
-            throw new Error(`[post-encrypt] Missing built HTML output for encrypted post "${post.slug}"`)
-          }
-
-          const html = fs.readFileSync(htmlPath, 'utf8')
-          const hasMarker = html.includes('data-encrypted-post="true"')
-          const envelopeMatch = html.match(/data-envelope="([^"]+)"/)
-          if (!hasMarker || !envelopeMatch) {
-            throw new Error(`[post-encrypt] Built HTML for "${post.slug}" is missing encrypted payload envelope!`)
-          }
-
-          const envelopeJson = decodeHtmlEntitiesMinimal(envelopeMatch[1])
-          const envelope = JSON.parse(envelopeJson) as EncryptedEnvelope
           const password = resolvePostPassword(post.slug, { encrypted: true, password: post.password })
-          const decrypted = decryptPostPayloadNode(envelope, password)
 
-          if (!decrypted.contentHtml || decrypted.contentHtml.trim().length === 0) {
-            throw new Error(`[post-encrypt] Decrypted contentHtml for "${post.slug}" is empty!`)
-          }
+          const localeVariants = [
+            {
+              locale: 'zh-cn',
+              prefix: '',
+              required: post.hasZhSource,
+            },
+            {
+              locale: 'zh-tw',
+              prefix: 'zh-tw',
+              required: post.hasZhSource && hasZhTwPostsDir,
+            },
+            {
+              locale: 'en',
+              prefix: 'en',
+              required: post.hasEnEncryptedSource && hasEnPostsDir,
+            },
+          ] as const
 
-          if (password.length >= 4 && (html.includes(password) || rssXml.includes(password) || atomXml.includes(password))) {
-            throw new Error(`[post-encrypt] Password string leak detected in built output for "${post.slug}"!`)
-          }
+          let postVerifiedCount = 0
 
-          if (post.bodySnippet && post.bodySnippet.length >= 10) {
-            if (html.includes(post.bodySnippet)) {
-              throw new Error(`[post-encrypt] Plaintext leak detected in built HTML for "${post.slug}"!`)
+          for (const variant of localeVariants) {
+            const postsBase = variant.prefix ? path.join(distDir, variant.prefix, 'posts') : path.join(distDir, 'posts')
+            const htmlCandidates = [
+              path.join(postsBase, post.slug, 'index.html'),
+              path.join(postsBase, `${post.slug}.html`),
+            ]
+            const htmlPath = htmlCandidates.find((p) => fs.existsSync(p))
+            const variantLabel = variant.prefix ? `${variant.prefix}/posts/${post.slug}` : `posts/${post.slug}`
+
+            if (!htmlPath) {
+              if (variant.required) {
+                throw new Error(`[post-encrypt] Missing built HTML output for encrypted post "${variantLabel}"`)
+              }
+              continue
             }
-            if (rssXml.includes(post.bodySnippet) || atomXml.includes(post.bodySnippet)) {
-              throw new Error(`[post-encrypt] Plaintext leak detected in RSS/Atom feed for "${post.slug}"!`)
+
+            const html = fs.readFileSync(htmlPath, 'utf8')
+            const hasMarker = html.includes('data-encrypted-post="true"')
+            const envelopeMatch = html.match(/data-envelope="([^"]+)"/)
+            if (!hasMarker || !envelopeMatch) {
+              throw new Error(`[post-encrypt] Built HTML for "${variantLabel}" is missing encrypted payload envelope!`)
+            }
+
+            const envelopeJson = decodeHtmlEntitiesMinimal(envelopeMatch[1])
+            const envelope = JSON.parse(envelopeJson) as EncryptedEnvelope
+            const decrypted = decryptPostPayloadNode(envelope, password)
+
+            if (!decrypted.contentHtml || decrypted.contentHtml.trim().length === 0) {
+              throw new Error(`[post-encrypt] Decrypted contentHtml for "${variantLabel}" is empty!`)
+            }
+
+            if (password.length >= 4 && html.includes(password)) {
+              throw new Error(`[post-encrypt] Password string leak detected in built HTML for "${variantLabel}"!`)
+            }
+
+            for (const snippet of post.snippets) {
+              if (snippet.length >= 10 && html.includes(snippet)) {
+                throw new Error(`[post-encrypt] Plaintext leak detected in built HTML for "${variantLabel}"!`)
+              }
+            }
+
+            postVerifiedCount++
+            verifiedHtmlVariants++
+          }
+
+          if (postVerifiedCount === 0) {
+            throw new Error(`[post-encrypt] Missing built HTML output across all locales for encrypted post "${post.slug}"`)
+          }
+
+          for (const feed of feeds) {
+            if (password.length >= 4 && feed.content.includes(password)) {
+              throw new Error(`[post-encrypt] Password string leak detected in "${feed.label}" for "${post.slug}"!`)
+            }
+            for (const snippet of post.snippets) {
+              if (snippet.length >= 10 && feed.content.includes(snippet)) {
+                throw new Error(`[post-encrypt] Plaintext leak detected in "${feed.label}" for "${post.slug}"!`)
+              }
             }
           }
         }
 
         logger.info(
-          `Verified ${encryptedPosts.length} encrypted post(s) (PBKDF2-SHA256 ${PBKDF2_ITERATIONS} iter + AES-256-GCM, zero HTML/RSS/Atom leaks).`
+          `Verified ${encryptedPosts.length} encrypted post(s) across ${verifiedHtmlVariants} HTML variant(s) and ${feeds.length} feed(s) (PBKDF2-SHA256 ${PBKDF2_ITERATIONS} iter + AES-256-GCM, zero HTML/RSS/Atom leaks).`
         )
       },
     },

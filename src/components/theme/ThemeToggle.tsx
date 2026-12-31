@@ -26,7 +26,11 @@ const iconVariants = {
   },
 }
 
-const ThemeToggle = () => {
+interface Props {
+  ariaLabel?: string
+}
+
+const ThemeToggle = ({ ariaLabel = '切换主题' }: Props) => {
   const theme = useStore(themeStore)
   const controlsSun = useAnimation()
   const controlsMoon = useAnimation()
@@ -58,7 +62,7 @@ const ThemeToggle = () => {
   }
 
   return (
-    <button onClick={handleClick} className="relative size-5 flex items-center justify-center cursor-pointer" aria-label="切换主题">
+    <button onClick={handleClick} className="relative size-5 flex items-center justify-center cursor-pointer" aria-label={ariaLabel} title={ariaLabel}>
       <motion.div whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.9 }} className="relative size-5 flex items-center justify-center">
         <motion.div
           className="absolute inset-0"

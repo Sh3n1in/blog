@@ -1,13 +1,43 @@
 ---
+import { SITE } from '~/config'
 import Layout from '~/layouts/Layout.astro'
+import { LOCALE_META, localizePath, t } from '~/i18n'
+import { toTraditional } from '~/i18n/opencc'
+
+const i18nMap = {
+  'zh-cn': {
+    lang: LOCALE_META['zh-cn'].htmlLang,
+    title: `${t('zh-cn', 'notFound.title')} | ${SITE.title}`,
+    home: localizePath('/', 'zh-cn'),
+    greeting: t('zh-cn', 'notFound.greeting'),
+    error: t('zh-cn', 'notFound.error'),
+    commands: t('zh-cn', 'notFound.commands'),
+  },
+  'zh-tw': {
+    lang: LOCALE_META['zh-tw'].htmlLang,
+    title: `${toTraditional(t('zh-tw', 'notFound.title'))} | ${SITE.title}`,
+    home: localizePath('/', 'zh-tw'),
+    greeting: toTraditional(t('zh-tw', 'notFound.greeting')),
+    error: toTraditional(t('zh-tw', 'notFound.error')),
+    commands: toTraditional(t('zh-tw', 'notFound.commands')),
+  },
+  en: {
+    lang: LOCALE_META.en.htmlLang,
+    title: `${t('en', 'notFound.title')} | ${SITE.title}`,
+    home: localizePath('/', 'en'),
+    greeting: t('en', 'notFound.greeting'),
+    error: t('en', 'notFound.error'),
+    commands: t('en', 'notFound.commands'),
+  },
+}
 ---
 
-<Layout title="Page Not Found" description="404 Page">
+<Layout title={t('zh-cn', 'notFound.title')} description="404">
   <div class="not-found flex-1 flex justify-center font-mono">
     <div class="relative z-[1] w-full global-layout-width py-12 px-8 text-sm">
       <div class="flex items-center text-muted-foreground mb-2 animate-fade-in">
         <span class="text-green-500 mr-2 w-4 text-center">$</span>
-        <span class="animate-typing" style="animation-delay: 0s;">Nice to meet you！</span>
+        <span class="animate-typing" data-nf="greeting" style="animation-delay: 0s;">{i18nMap['zh-cn'].greeting}</span>
       </div>
       <div class="flex items-center text-muted-foreground mb-2 animate-fade-in" style="animation-delay: 0.3s">
         <span class="text-green-500 mr-2 w-4 text-center">$</span>
@@ -15,22 +45,31 @@ import Layout from '~/layouts/Layout.astro'
       </div>
       <div class="flex items-center text-muted-foreground mb-2 animate-fade-in" style="animation-delay: 0.5s">
         <span class="text-red-500 mr-2 w-4 text-center">✗</span>
-        <span class="animate-typing" style="animation-delay: 0.5s">Error: Directory not found！</span>
+        <span class="animate-typing" data-nf="error" style="animation-delay: 0.5s">{i18nMap['zh-cn'].error}</span>
       </div>
       <div class="flex items-center text-muted-foreground mb-2 animate-fade-in" style="animation-delay: 0.7s">
         <span class="text-green-500 mr-2 w-4 text-center">$</span>
-        <span class="animate-typing text-muted-foreground/50" style="animation-delay: 0.7s">Available commands:</span>
+        <span class="animate-typing text-muted-foreground/50" data-nf="commands" style="animation-delay: 0.7s"
+          >{i18nMap['zh-cn'].commands}</span
+        >
       </div>
       <div class="flex items-center text-muted-foreground mb-2 ml-5 animate-fade-in" style="animation-delay: 0.9s">
         <span class="text-blue-500 mr-2 w-4 text-center">›</span>
-        <span class="animate-typing cursor-pointer hover:text-foreground" style="animation-delay: 0.9s" onclick="history.back()">cd ..</span
+        <span
+          class="animate-typing cursor-pointer hover:text-foreground"
+          data-nf="back"
+          style="animation-delay: 0.9s"
+          onclick="history.back()">cd ..</span
         >
       </div>
       <div class="flex items-center text-muted-foreground mb-2 ml-5 animate-fade-in" style="animation-delay: 1.1s">
         <span class="text-blue-500 mr-2 w-4 text-center">›</span>
-        <span class="animate-typing cursor-pointer hover:text-foreground" style="animation-delay: 1.1s" onclick="window.location.href='/'"
-          >cd /</span
-        >
+        <a
+          href="/"
+          data-nf="home"
+          class="animate-typing cursor-pointer hover:text-foreground"
+          style="animation-delay: 1.1s"
+        >cd /</a>
       </div>
     </div>
   </div>
@@ -49,7 +88,7 @@ import Layout from '~/layouts/Layout.astro'
       width: 0ch;
     }
     to {
-      width: var(--typing-width, 20ch);
+      width: var(--typing-width, 24ch);
     }
   }
 
@@ -71,11 +110,67 @@ import Layout from '~/layouts/Layout.astro'
   }
 </style>
 
-<script>
-  document.addEventListener('DOMContentLoaded', () => {
-    document.querySelectorAll('.animate-typing').forEach((el) => {
+<script is:inline define:vars={{ i18nMap }}>
+  function calcVisualCh(text) {
+    let len = 0
+    for (const ch of text) {
+      len += ch.charCodeAt(0) > 0xff ? 2 : 1
+    }
+    return Math.max(len, 1)
+  }
+
+  function updateTypingWidths() {
+    document.querySelectorAll('.not-found .animate-typing').forEach((el) => {
+      const prevAnimation = el.style.animation
+      el.style.animation = 'none'
+      el.style.width = 'auto'
+      const measured = el.getBoundingClientRect().width
+      el.style.removeProperty('width')
+      el.style.animation = prevAnimation
       const text = el.textContent || ''
-      ;(el as HTMLElement).style.setProperty('--typing-width', `${text.length}ch`)
+      const widthVal = measured > 0 ? `${Math.ceil(measured) + 2}px` : `${calcVisualCh(text)}ch`
+      el.style.setProperty('--typing-width', widthVal)
     })
-  })
+  }
+
+  function adaptNotFoundPage() {
+    const root = document.querySelector('.not-found')
+    if (!root) return
+
+    const pathname = window.location.pathname || '/'
+    const locale = /^\/en(\/|$)/i.test(pathname)
+      ? 'en'
+      : /^\/zh-tw(\/|$)/i.test(pathname)
+        ? 'zh-tw'
+        : 'zh-cn'
+    const cfg = i18nMap[locale] || i18nMap['zh-cn']
+
+    document.documentElement.lang = cfg.lang
+    document.title = cfg.title
+
+    const greetingEl = root.querySelector('[data-nf="greeting"]')
+    const errorEl = root.querySelector('[data-nf="error"]')
+    const commandsEl = root.querySelector('[data-nf="commands"]')
+    const homeEl = root.querySelector('[data-nf="home"]')
+
+    if (greetingEl) greetingEl.textContent = cfg.greeting
+    if (errorEl) errorEl.textContent = cfg.error
+    if (commandsEl) commandsEl.textContent = cfg.commands
+    if (homeEl) {
+      homeEl.setAttribute('href', cfg.home)
+      homeEl.onclick = (e) => {
+        if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
+        e.preventDefault()
+        window.location.href = cfg.home
+      }
+    }
+
+    updateTypingWidths()
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(updateTypingWidths).catch(() => {})
+    }
+  }
+
+  adaptNotFoundPage()
+  document.addEventListener('astro:page-load', adaptNotFoundPage)
 </script>

@@ -1,6 +1,6 @@
 ---
 import type { MarkdownHeading } from 'astro'
-import { POSTS_CONFIG } from '~/config'
+import { getLocaleFromUrl, t } from '~/i18n'
 import { cn } from '~/lib/utils'
 
 interface Props {
@@ -9,6 +9,7 @@ interface Props {
 }
 
 const { headings, class: className } = Astro.props
+const locale = getLocaleFromUrl(Astro.url)
 
 // 优化过滤逻辑，减少遍历次数
 const filteredHeadings = headings.reduce(
@@ -38,7 +39,7 @@ const getRelativeIndentClass = (depth: number) => {
   <nav class="p-4">
     <h3 class="font-sans text-sm font-medium mb-4 text-foreground/80 flex items-center gap-2 pl-2">
       <span class="icon-[fluent--list-20-filled] w-4 h-4 opacity-85"></span>
-      {POSTS_CONFIG.tocText}
+      {t(locale, 'post.toc')}
     </h3>
     <div class="relative h-[calc(100vh-24rem)] overflow-hidden">
       <ul

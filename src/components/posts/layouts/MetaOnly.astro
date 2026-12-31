@@ -1,17 +1,23 @@
 ---
-import { formatDate } from '~/lib/utils'
 import { ANALYTICS_CONFIG, POSTS_CONFIG } from '~/config'
+import { formatLocalDate, getLocaleFromUrl, t } from '~/i18n'
 import Prose from '~/components/posts/base/Prose.astro'
 import Badge from '~/components/posts/base/Badge.astro'
 
 interface Props {
   frontmatter: any
-  minutesRead?: string
+  minutesRead?: string | number
   wordCount?: number
 }
 
 const { frontmatter, minutesRead, wordCount } = Astro.props
-const recommendText = POSTS_CONFIG.recommendText
+const locale = getLocaleFromUrl(Astro.url)
+const cleanMinutes =
+  minutesRead !== undefined && minutesRead !== null
+    ? String(minutesRead)
+        .replace(/\s*mins?(?:\s+read)?$/i, '')
+        .trim()
+    : ''
 ---
 
 <article class="relative fade-up">
@@ -29,23 +35,23 @@ const recommendText = POSTS_CONFIG.recommendText
             <div class="flex items-center gap-1.5">
               <span class="icon-[ph--calendar-blank] w-4 h-4 opacity-85"></span>
               <time datetime={frontmatter.pubDate.toISOString()}>
-                {formatDate(frontmatter.pubDate)}
+                {formatLocalDate(frontmatter.pubDate, locale)}
               </time>
               {
                 frontmatter.updatedDate && (
                   <div class="flex items-center gap-1.5">
-                    / Update
-                    <time datetime={frontmatter.updatedDate.toISOString()}>{formatDate(frontmatter.updatedDate)}</time>
+                    / {t(locale, 'post.updated')}
+                    <time datetime={frontmatter.updatedDate.toISOString()}>{formatLocalDate(frontmatter.updatedDate, locale)}</time>
                   </div>
                 )
               }
             </div>
 
             {
-              minutesRead && (
+              cleanMinutes && (
                 <div class="flex items-center gap-1.5">
                   <span class="icon-[ph--book-open-text] w-4 h-4 opacity-85" />
-                  <span>{minutesRead} mins</span>
+                  <span>{t(locale, 'post.minutes', { n: cleanMinutes })}</span>
                 </div>
               )
             }
@@ -53,7 +59,7 @@ const recommendText = POSTS_CONFIG.recommendText
               POSTS_CONFIG.wordCountView && wordCount && (
                 <div class="flex items-center gap-1.5">
                   <span class="icon-[ph--pencil-simple-line] w-4 h-4 opacity-85" />
-                  <span>{wordCount} words</span>
+                  <span>{t(locale, 'post.words', { n: wordCount })}</span>
                 </div>
               )
             }
@@ -61,15 +67,15 @@ const recommendText = POSTS_CONFIG.recommendText
               ANALYTICS_CONFIG.vercount?.enabled && (
                 <div class="flex items-center gap-1.5">
                   <span class="icon-[ph--eye] w-4 h-4 opacity-85" />
-                  <span id="vercount_value_page_pv">Loading</span> views
+                  <span id="vercount_value_page_pv">{t(locale, 'post.loading')}</span> {t(locale, 'post.views')}
                 </div>
               )
             }
           </div>
 
           <div class="flex gap-2 sm:gap-2.5 lg:gap-3 flex-wrap">
-            {frontmatter.encrypted && <Badge type="encrypted" content="加密" />}
-            {frontmatter.recommend && <Badge type="recommend" content={recommendText} />}
+            {frontmatter.encrypted && <Badge type="encrypted" content={t(locale, 'post.encrypted')} />}
+            {frontmatter.recommend && <Badge type="recommend" content={t(locale, 'post.recommend')} />}
             {frontmatter.tags?.map((tag: string) => <Badge type="tag" content={tag} size="sm" />)}
           </div>
         </div>

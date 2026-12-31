@@ -1,8 +1,20 @@
 ---
 import { FOOTER_LINKS, SITE } from '~/config'
+import { getLocaleFromUrl, localizePath } from '~/i18n/locales'
+import { t, type UIKey } from '~/i18n/ui'
 import SectionDivider from '~/components/base/SectionDivider.astro'
 import ThemeToggle from '~/components/theme/ThemeToggle'
 import FooterLink from '~/components/base/FooterLink.astro'
+
+const locale = getLocaleFromUrl(Astro.url)
+
+const NAV_KEY_MAP: Record<string, UIKey> = {
+  Home: 'nav.home',
+  Posts: 'nav.posts',
+  Projects: 'nav.projects',
+  Tags: 'nav.tags',
+  Photos: 'nav.photos',
+}
 
 const START_YEAR = 2025
 const currentYear = new Date().getFullYear()
@@ -16,13 +28,19 @@ const yearDisplay = currentYear > START_YEAR ? `${START_YEAR} - ${currentYear}` 
       <div
         class="flex flex-wrap gap-x-3 sm:gap-x-6 gap-y-1 text-sm font-medium text-muted-foreground pb-4 px-6 sm:px-8 border-b border-border/50"
       >
-        {FOOTER_LINKS.map((link) => <FooterLink href={link.url}>{link.name}</FooterLink>)}
+        {
+          FOOTER_LINKS.map((link) => {
+            const labelKey = NAV_KEY_MAP[link.name]
+            const label = labelKey ? t(locale, labelKey) : link.name
+            return <FooterLink href={localizePath(link.url, locale)}>{label}</FooterLink>
+          })
+        }
       </div>
       <div class="text-sm text-muted-foreground px-6 sm:px-8 py-4">
         <div class="items-center flex flex-wrap gap-4 font-medium">
-          <div>© {yearDisplay} {SITE.author} (Sh3nL1n). All rights reserved.</div>
+          <div>© {yearDisplay} {SITE.author} (Sh3nL1n). {t(locale, 'footer.rights')}</div>
           <div class="grow"></div>
-          <div class="flex gap-2 items-center" transition:persist="footer-theme-toggle">
+          <div class="flex gap-2 items-center">
             <a
               href="https://github.com/Sh3n1in"
               target="_blank"
@@ -33,7 +51,7 @@ const yearDisplay = currentYear > START_YEAR ? `${START_YEAR} - ${currentYear}` 
             >
               <span class="icon-[mdi--github] size-5"></span>
             </a>
-            <ThemeToggle client:load />
+            <ThemeToggle client:load ariaLabel={t(locale, 'theme.toggle')} />
           </div>
         </div>
       </div>

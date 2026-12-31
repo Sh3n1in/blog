@@ -1,0 +1,137 @@
+---
+import type { MarkdownHeading } from 'astro'
+import { render, type CollectionEntry } from 'astro:content'
+import Layout from '~/layouts/Layout.astro'
+import MetaOnly from '~/components/posts/layouts/MetaOnly.astro'
+import CoverSplit from '~/components/posts/layouts/CoverSplit.astro'
+import CoverTop from '~/components/posts/layouts/CoverTop.astro'
+import PostNavigation from '~/components/posts/base/PostNavigation.astro'
+import PostFeatures from '~/components/posts/toc/PostFeatures.astro'
+import TableOfContents from '~/components/posts/toc/TableOfContents.astro'
+import TocMobile from '~/components/posts/toc/TocMobile.astro'
+import EncryptedPostGate from '~/components/posts/base/EncryptedPostGate.astro'
+import SectionDivider from '~/components/base/SectionDivider.astro'
+import Comment from '~/components/posts/base/Comment.astro'
+import License from '~/components/posts/base/License.astro'
+import { POSTS_CONFIG, SITE } from '~/config'
+import { t, type Locale } from '~/i18n'
+import type { PostEntry } from '~/lib/data'
+
+interface Props {
+  locale: Locale
+  post: PostEntry
+  posts: PostEntry[]
+  prev: PostEntry | null
+  next: PostEntry | null
+}
+
+const { locale, post, posts, prev, next } = Astro.props
+const { data: frontmatter } = post
+const { Content, headings, remarkPluginFrontmatter } = await render(post as CollectionEntry<'posts'>)
+
+const filterHeadings = headings.filter((heading: MarkdownHeading) => heading.slug !== 'footnote-label')
+const hasValidHeadings = filterHeadings.length > 1
+const isEncrypted = Boolean(frontmatter.encrypted)
+const showUntranslatedBanner = Boolean((post as any).__untranslated && locale === 'en')
+
+type LayoutKey = 'metaOnly' | 'coverSplit' | 'coverTop'
+
+const layoutMap: Record<LayoutKey, any> = {
+  metaOnly: MetaOnly,
+  coverSplit: CoverSplit,
+  coverTop: CoverTop,
+}
+
+const layoutKey: LayoutKey = (frontmatter.postType as LayoutKey) || (POSTS_CONFIG.postType as LayoutKey)
+const PostLayout = layoutMap[layoutKey]
+const baseSiteUrl = SITE.website.replace(/\/$/, '')
+const postOgImage = frontmatter.ogImage?.src ? `${baseSiteUrl}${frontmatter.ogImage.src}` : SITE.ogImage
+
+const postAsEntry = post as CollectionEntry<'posts'>
+const postsAsEntries = posts as CollectionEntry<'posts'>[]
+const prevAsEntry = prev as CollectionEntry<'posts'> | null
+const nextAsEntry = next as CollectionEntry<'posts'> | null
+---
+
+<Layout title={frontmatter.title} description={frontmatter.description || frontmatter.title} image={postOgImage}>
+  <div class="relative flex flex-col justify-between h-fit z-[1]">
+    {
+      isEncrypted ? (
+        <div id="encrypted-mobile-toc-slot" class="xl:hidden sticky top-0 z-30" />
+      ) : (
+        <TocMobile post={postAsEntry} posts={postsAsEntries} headings={filterHeadings} />
+      )
+    }
+
+    <PostLayout
+      {frontmatter}
+      minutesRead={remarkPluginFrontmatter.minutesRead}
+      wordCount={remarkPluginFrontmatter.wordCount}
+    >
+      {
+        showUntranslatedBanner && (
+          <div
+            data-pagefind-ignore
+            class="not-prose mb-6 flex items-center gap-2.5 border border-border/60 bg-muted/25 px-4 py-3 text-xs sm:text-sm text-muted-foreground"
+          >
+            <span class="icon-[ph--info] size-4 text-primary/80 flex-shrink-0" />
+            <span>{t(locale, 'post.onlyZh')}</span>
+          </div>
+        )
+      }
+      {
+        isEncrypted ? (
+          <EncryptedPostGate postId={post.id} password={frontmatter.password} passwordHint={frontmatter.passwordHint}>
+            <Content />
+            {frontmatter.license && (
+              <>
+                <hr class="pb-6" />
+                <License license={frontmatter.license} title={frontmatter.title} author={frontmatter.author} />
+              </>
+            )}
+            {hasValidHeadings && <TocMobile slot="mobile-toc" post={postAsEntry} posts={postsAsEntries} headings={filterHeadings} />}
+            {hasValidHeadings && (
+              <TableOfContents slot="desktop-toc" headings={filterHeadings} class="hidden xl:block fade-up animation-delay-150" />
+            )}
+          </EncryptedPostGate>
+        ) : (
+          <>
+            <Content />
+            {frontmatter.license && (
+              <>
+                <hr class="pb-6" />
+                <License license={frontmatter.license} title={frontmatter.title} author={frontmatter.author} />
+              </>
+            )}
+          </>
+        )
+      }
+    </PostLayout>
+
+    {
+      posts.length > 1 && (
+        <div class="px-6 sm:px-8 pb-6 sm:pb-8">
+          <PostNavigation prev={prevAsEntry} next={nextAsEntry} />
+        </div>
+      )
+    }
+
+    {
+      isEncrypted ? (
+        <>
+          <div id="encrypted-desktop-toc-slot" />
+          <PostFeatures post={postAsEntry} posts={postsAsEntries} headings={[]} />
+        </>
+      ) : (
+        hasValidHeadings && <PostFeatures post={postAsEntry} posts={postsAsEntries} headings={filterHeadings} />
+      )
+    }
+
+    <div id={isEncrypted ? 'encrypted-comments-wrapper' : undefined} class={isEncrypted ? 'hidden' : undefined}>
+      <SectionDivider />
+      <div class="px-6 py-6 sm:px-8 pb-6 sm:pb-8">
+        <Comment id={post.id} title={frontmatter.title} />
+      </div>
+    </div>
+  </div>
+</Layout>

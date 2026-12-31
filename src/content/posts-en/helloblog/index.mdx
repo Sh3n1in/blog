@@ -1,0 +1,109 @@
+---
+title: 'IHDR [Width/Height Steganography]'
+description: 'Using a CTF example, this post explains how PNG IHDR chunk width/height tampering steganography works, how to calculate the CRC32 checksum, and provides a script to automatically recover the width and height.'
+pubDate: 2025-09-27
+author: 'Sh3nL1n'
+cover: '../../posts/helloblog/assets/kirito.png'
+recommend: true
+tags: ['CTF', 'Steganography', 'PNG']
+license: 'CC-BY-NC-SA-4.0'
+---
+
+Example challenges:
+
+[https://www.nssctf.cn/problem/3883](https://www.nssctf.cn/problem/3883)
+
+[https://drive.google.com/file/d/1mpvUpJS1yOREPecvtZNSzpj6mXboqRte/view?usp=drive_link](https://drive.google.com/file/d/1mpvUpJS1yOREPecvtZNSzpj6mXboqRte/view?usp=drive_link)
+
+## Key Points:
+
+The CRC32 value covering a PNG file's width and height sits at bytes 29–32 in the hex dump, but it doesn't match the CRC32 calculated from the IHDR actually recorded in the PNG. Since the PNG's width and height are controlled by the IHDR bytes, the image has been truncated. The goal is to recover the width/height that correspond to the CRC32 bytes in the actual content.
+
+To calculate the CRC value of the IHDR chunk in a PNG image, you compute it over the IHDR chunk's type and data, not over the entire chunk.
+
+The calculation usually breaks down into the following steps:
+
+Chunk type: the type name of the IHDR chunk is fixed — it is IHDR (four uppercase ASCII letters).
+
+Chunk data: the data portion of the IHDR chunk contains the basic information about the image, including:
+
+Width (4 bytes)
+
+Height (4 bytes)
+
+Bit depth (1 byte)
+
+Color type (1 byte)
+
+Compression method (1 byte)
+
+Filter method (1 byte)
+
+Interlace method (1 byte)
+Together, these add up to 13 bytes.
+
+You concatenate the four bytes `IHDR` with the 13 data bytes that follow, then run CRC32 over these 17 bytes to obtain the CRC value of the IHDR chunk.
+
+## Shell
+
+```python
+xxd -s 29 -l 4 -c 4 #View the PNG file's real IHDR
+dd if=XXX.png bs=1 skip=12 count=17 > 1.bin & crc32 1.bin | awk '{printf toupper($1)}'
+```
+
+## Script
+
+```python
+import zlib
+import struct
+
+def calculate_ihdr_crc32(file_path):
+    """
+    Calculate and verify the CRC32 checksum of the IHDR chunk in a PNG file.
+
+    Args:
+        file_path (str): Path to the PNG file.
+    """
+    try:
+        with open(file_path, 'rb') as f:
+            # Read the first 33 bytes of the PNG file; all IHDR chunk information is here
+            # 8-byte PNG signature + 4-byte IHDR length + 4-byte IHDR type + 13-byte IHDR data + 4-byte IHDR CRC32
+            header_data = f.read(33)
+            
+            # Starting at byte 12, get the IHDR type and data, 17 bytes in total
+            # 4-byte IHDR type + 13-byte IHDR data
+            ihdr_chunk_data = header_data[12:29]
+            
+            # Calculate the CRC32 checksum
+            calculated_crc32 = zlib.crc32(ihdr_chunk_data) & 0xFFFFFFFF
+            
+            # Extract the original CRC32 value stored in the file
+            # The original CRC32 value is located at bytes 29 to 32 of the file (0-indexed)
+            original_crc32_bytes = header_data[29:33]
+            original_crc32 = struct.unpack('>I', original_crc32_bytes)[0]
+            
+            print(f"Original CRC32 of IHDR chunk: 0x{original_crc32:08X}")
+            print(f"Calculated CRC32 of IHDR chunk: 0x{calculated_crc32:08X}")
+            
+            if calculated_crc32 == original_crc32:
+                print("\nResult: IHDR checksum matches; the file is probably not corrupted.")
+                return True
+            else:
+                print("\nResult: IHDR checksum mismatch; the file may be corrupted or tampered with.")
+                return False
+
+    except FileNotFoundError:
+        print(f"Error: file '{file_path}' not found.")
+        return False
+
+# Replace 'your_image.png' with the path to your PNG file
+file_name = 'your_image.png'
+calculate_ihdr_crc32(file_name)
+
+```
+
+## Tools
+
+[1]. Automatic width/height detection tool [https://github.com/AabyssZG/Deformed-Image-Restorer#](https://github.com/AabyssZG/Deformed-Image-Restorer#)
+
+[2]. PNG steganography from first principles [https://blog.xpnsec.com/png-steganography/](https://blog.xpnsec.com/png-steganography/)

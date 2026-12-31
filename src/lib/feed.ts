@@ -1,30 +1,12 @@
 import { SITE } from '~/config'
-import { getAllPosts } from '../lib/data'
-import type { CollectionEntry } from 'astro:content'
+import { LOCALE_META, localizePath, t, type Locale } from '~/i18n'
+import { toTraditional } from '~/i18n/opencc'
+import { getAllPosts, type PostEntry } from '../lib/data'
 import sanitizeHtml from 'sanitize-html'
 import { createMarkdownProcessor } from '@astrojs/markdown-remark'
 import { remarkPlugins, rehypePlugins } from '../../plugins'
 import { getImage } from 'astro:assets'
 import type { ImageMetadata } from 'astro'
-
-interface RSSConfig {
-  siteUrl: string
-  title: string
-  description: string
-  author: string
-  lang: string
-  posts: CollectionEntry<'posts'>[]
-}
-
-// 站点配置
-const config: RSSConfig = {
-  siteUrl: SITE.website.replace(/\/$/, ''),
-  title: SITE.title,
-  description: SITE.description,
-  author: SITE.author,
-  lang: SITE.lang,
-  posts: await getAllPosts(),
-}
 
 // XML转义函数
 export function escapeXml(text: string): string {
@@ -41,10 +23,17 @@ export function removeInvalidXmlChars(text: string): string {
   return text.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '')
 }
 
-// 获取所有图片资源 - 修正类型
-const imageModules = import.meta.glob<{ default: ImageMetadata }>('/src/content/posts/**/assets/*.{jpeg,jpg,png,gif,webp,svg}', {
-  eager: true,
-})
+function localizeText(text: string, locale: Locale): string {
+  return locale === 'zh-tw' ? toTraditional(text) : text
+}
+
+// 获取所有图片资源（含中英文文章目录）
+const imageModules = import.meta.glob<{ default: ImageMetadata }>(
+  ['/src/content/posts/**/assets/*.{jpeg,jpg,png,gif,webp,svg}', '/src/content/posts-en/**/assets/*.{jpeg,jpg,png,gif,webp,svg}'],
+  {
+    eager: true,
+  }
+)
 
 // 清理HTML内容，回归markdown本质
 function cleanHtmlForRSS(htmlContent: string): string {
@@ -85,11 +74,12 @@ function cleanHtmlForRSS(htmlContent: string): string {
 }
 
 // 处理图片路径，将相对路径转换为 Astro 优化后的路径
-async function processImagePaths(htmlContent: string, siteUrl: string, postId: string): Promise<string> {
+async function processImagePaths(htmlContent: string, siteUrl: string, postId: string, collection: string): Promise<string> {
   const imgRegex = /<img([^>]+)src=['"]([^'"]+)['"]([^>]*)>/gi
   let processedContent = htmlContent
 
   const matches = Array.from(htmlContent.matchAll(imgRegex))
+  const contentDir = collection === 'postsEn' ? 'posts-en' : 'posts'
 
   for (const match of matches) {
     const [fullMatch, beforeSrc, src, afterSrc] = match
@@ -101,21 +91,21 @@ async function processImagePaths(htmlContent: string, siteUrl: string, postId: s
 
     // 处理相对路径图片
     if (src.startsWith('assets/')) {
-      const imagePath = `/src/content/posts/${postId}/${src}`
-      const imageModule = imageModules[imagePath]
+      const primaryImagePath = `/src/content/${contentDir}/${postId}/${src}`
+      const fallbackImagePath = `/src/content/posts/${postId}/${src}`
+      const resolvedPath = imageModules[primaryImagePath] ? primaryImagePath : fallbackImagePath
+      const imageModule = imageModules[resolvedPath]
 
       if (imageModule && imageModule.default) {
         try {
-          // 使用 imageModule.default 获取 ImageMetadata
           const optimizedImage = await getImage({ src: imageModule.default })
           const absoluteUrl = new URL(optimizedImage.src, siteUrl).toString()
 
           const newImgTag = `<img${beforeSrc}src="${absoluteUrl}"${afterSrc}>`
           processedContent = processedContent.replace(fullMatch, newImgTag)
         } catch (error) {
-          console.warn(`Failed to process image: ${imagePath}`, error)
-          // 回退到基本的绝对路径
-          const fallbackUrl = `${siteUrl}/src/content/posts/${postId}/${src}`
+          console.warn(`Failed to process image: ${resolvedPath}`, error)
+          const fallbackUrl = `${siteUrl}${resolvedPath}`
           const newImgTag = `<img${beforeSrc}src="${fallbackUrl}"${afterSrc}>`
           processedContent = processedContent.replace(fullMatch, newImgTag)
         }
@@ -127,7 +117,7 @@ async function processImagePaths(htmlContent: string, siteUrl: string, postId: s
 }
 
 // 添加封面图到文章开头
-async function addCoverImage(post: CollectionEntry<'posts'>, siteUrl: string): Promise<string> {
+async function addCoverImage(post: PostEntry, siteUrl: string, locale: Locale): Promise<string> {
   if (!post.data.cover) {
     return ''
   }
@@ -136,7 +126,8 @@ async function addCoverImage(post: CollectionEntry<'posts'>, siteUrl: string): P
     if (post.data.cover && typeof post.data.cover === 'object' && post.data.cover.src) {
       const optimizedImage = await getImage({ src: post.data.cover })
       const absoluteUrl = new URL(optimizedImage.src, siteUrl).toString()
-      const coverHtml = `<img src="${absoluteUrl}" alt="${post.data.title}" style="width: 100%; height: auto; margin-bottom: 1em;" />`
+      const altTitle = escapeXml(localizeText(post.data.title, locale))
+      const coverHtml = `<img src="${absoluteUrl}" alt="${altTitle}" style="width: 100%; height: auto; margin-bottom: 1em;" />`
       return coverHtml
     }
     return ''
@@ -146,9 +137,19 @@ async function addCoverImage(post: CollectionEntry<'posts'>, siteUrl: string): P
   }
 }
 
-// 共享的文章处理逻辑
-async function processPostsForFeed() {
-  const { posts, siteUrl } = config
+interface ProcessedFeedPost {
+  post: PostEntry
+  title: string
+  description: string
+  author: string
+  link: string
+  htmlContent: string
+}
+
+// 共享的文章处理逻辑（按调用语言动态计算，不做顶层单语言缓存）
+async function processPostsForFeed(locale: Locale): Promise<ProcessedFeedPost[]> {
+  const siteUrl = SITE.website.replace(/\/$/, '')
+  const posts = await getAllPosts(locale)
 
   // 创建与项目相同配置的 markdown 处理器
   const processor = await createMarkdownProcessor({
@@ -160,14 +161,34 @@ async function processPostsForFeed() {
   // 处理所有文章（加密文章绝不渲染明文正文进 RSS/Atom）
   const processedPosts = await Promise.all(
     posts.map(async (post) => {
+      const postUrl = `${siteUrl}${localizePath('/posts/' + post.id, locale)}`
+      const localizedTitle = localizeText(post.data.title, locale)
+      const localizedDesc = localizeText(post.data.description || '', locale)
+      const localizedAuthor = localizeText(post.data.author || SITE.author, locale)
+
       if (post.data.encrypted) {
-        const postUrl = `${siteUrl}/posts/${post.id}`
-        const protectedHtml = `<p>🔒 此文章受密码保护，请前往博客输入密码在浏览器本地解密阅读：<a href="${postUrl}">${escapeXml(post.data.title)}</a></p>`
-        return { ...post, htmlContent: protectedHtml }
+        const notice = localizeText(t(locale, 'encrypt.feedNotice'), locale)
+        const sep = locale === 'en' ? ' ' : ''
+        const protectedHtml = `<p>${escapeXml(notice)}${sep}<a href="${postUrl}">${escapeXml(localizedTitle)}</a></p>`
+        return {
+          post,
+          title: localizedTitle,
+          description: localizedDesc,
+          author: localizedAuthor,
+          link: postUrl,
+          htmlContent: protectedHtml,
+        }
       }
 
       if (!post.body) {
-        return { ...post, htmlContent: '' }
+        return {
+          post,
+          title: localizedTitle,
+          description: localizedDesc,
+          author: localizedAuthor,
+          link: postUrl,
+          htmlContent: '',
+        }
       }
 
       try {
@@ -191,17 +212,31 @@ async function processPostsForFeed() {
         const cleanedContent = cleanHtmlForRSS(sanitizedContent)
 
         // 处理图片路径
-        const processedContent = await processImagePaths(cleanedContent, siteUrl, post.id)
+        const processedContent = await processImagePaths(cleanedContent, siteUrl, post.id, post.collection)
 
         // 添加封面图
-        const coverImage = await addCoverImage(post, siteUrl)
+        const coverImage = await addCoverImage(post, siteUrl, locale)
 
         const htmlContent = coverImage + '\n' + processedContent
 
-        return { ...post, htmlContent }
+        return {
+          post,
+          title: localizedTitle,
+          description: localizedDesc,
+          author: localizedAuthor,
+          link: postUrl,
+          htmlContent,
+        }
       } catch (error) {
         console.error(`Error processing post ${post.id}:`, error)
-        return { ...post, htmlContent: '' }
+        return {
+          post,
+          title: localizedTitle,
+          description: localizedDesc,
+          author: localizedAuthor,
+          link: postUrl,
+          htmlContent: '',
+        }
       }
     })
   )
@@ -209,11 +244,17 @@ async function processPostsForFeed() {
   return processedPosts
 }
 
-export async function generateRSS20(): Promise<string> {
-  const { title, description, siteUrl, author, lang } = config
+export async function generateRSS20(locale: Locale = 'zh-cn'): Promise<string> {
+  const siteUrl = SITE.website.replace(/\/$/, '')
+  const title = SITE.title
+  const description = localizeText(t(locale, 'site.description'), locale)
+  const author = localizeText(SITE.author, locale)
+  const lang = LOCALE_META[locale].htmlLang
+  const channelLink = `${siteUrl}${LOCALE_META[locale].prefix}`
+  const selfRssLink = `${siteUrl}${localizePath('/rss.xml', locale)}`
   const lastBuildDate = new Date().toISOString()
 
-  const processedPosts = await processPostsForFeed()
+  const processedPosts = await processPostsForFeed(locale)
 
   return `<?xml version="1.0" encoding="UTF-8"?>
 <?xml-stylesheet type="text/xsl" href="/rss/rss-styles.xsl"?>
@@ -221,7 +262,7 @@ export async function generateRSS20(): Promise<string> {
   <channel>
     <title>${escapeXml(title)}</title>
     <description>${escapeXml(description)}</description>
-    <link>${siteUrl}</link>
+    <link>${channelLink}</link>
     <language>${lang}</language>
     <managingEditor>${escapeXml(author)}</managingEditor>
     <webMaster>${escapeXml(author)}</webMaster>
@@ -229,19 +270,19 @@ export async function generateRSS20(): Promise<string> {
     <pubDate>${lastBuildDate}</pubDate>
     <lastBuildDate>${lastBuildDate}</lastBuildDate>
     <generator>Sh3nL1n&apos;s Blog</generator>
-    <atom:link href="${siteUrl}/rss.xml" rel="self" type="application/rss+xml" />
+    <atom:link href="${selfRssLink}" rel="self" type="application/rss+xml" />
     ${processedPosts
       .map(
-        (post) => `
+        ({ post, title: itemTitle, description: itemDesc, author: itemAuthor, link, htmlContent }) => `
     <item>
-      <title>${escapeXml(post.data.title)}</title>
-      <link>${siteUrl}/posts/${post.id}</link>
-      <guid>${siteUrl}/posts/${post.id}</guid>
+      <title>${escapeXml(itemTitle)}</title>
+      <link>${link}</link>
+      <guid>${link}</guid>
       <updated>${(post.data.updatedDate || post.data.pubDate).toISOString()}</updated>
       <pubDate>${post.data.pubDate.toISOString()}</pubDate>
-      <description><![CDATA[${post.data.description || ''}]]></description>
-      <content:encoded><![CDATA[${post.htmlContent}]]></content:encoded>
-      <author>${escapeXml(post.data.author || author)}</author>
+      <description><![CDATA[${itemDesc}]]></description>
+      <content:encoded><![CDATA[${htmlContent}]]></content:encoded>
+      <author>${escapeXml(itemAuthor)}</author>
       ${post.data.tags ? post.data.tags.map((tag) => `<category>${escapeXml(tag)}</category>`).join('') : ''}
     </item>`
       )
@@ -250,22 +291,29 @@ export async function generateRSS20(): Promise<string> {
 </rss>`
 }
 
-export async function generateAtom10(): Promise<string> {
-  const { title, description, siteUrl, author, lang } = config
+export async function generateAtom10(locale: Locale = 'zh-cn'): Promise<string> {
+  const siteUrl = SITE.website.replace(/\/$/, '')
+  const title = SITE.title
+  const description = localizeText(t(locale, 'site.description'), locale)
+  const author = localizeText(SITE.author, locale)
+  const lang = LOCALE_META[locale].htmlLang
+  const homeLink = `${siteUrl}${LOCALE_META[locale].prefix}`
+  const feedId = `${homeLink}/`
+  const selfAtomLink = `${siteUrl}${localizePath('/atom.xml', locale)}`
   const lastBuildDate = new Date().toISOString()
 
-  const processedPosts = await processPostsForFeed()
+  const processedPosts = await processPostsForFeed(locale)
 
   return `<?xml version="1.0" encoding="UTF-8"?>
 <?xml-stylesheet type="text/xsl" href="/rss/atom-styles.xsl"?>
 <feed xmlns="http://www.w3.org/2005/Atom">
   <title>${escapeXml(title)}</title>
   <subtitle>${escapeXml(description)}</subtitle>
-  <link href="${siteUrl}/atom.xml" rel="self" type="application/atom+xml"/>
-  <link href="${siteUrl}" rel="alternate" type="text/html"/>
+  <link href="${selfAtomLink}" rel="self" type="application/atom+xml"/>
+  <link href="${homeLink}" rel="alternate" type="text/html"/>
   <updated>${lastBuildDate}</updated>
   <language>${lang}</language>
-  <id>${siteUrl}/</id>
+  <id>${feedId}</id>
   <author>
     <name>${escapeXml(author)}</name>
     <uri>${siteUrl}</uri>
@@ -274,18 +322,18 @@ export async function generateAtom10(): Promise<string> {
   <rights>Copyright © ${new Date().getFullYear()} ${escapeXml(author)}</rights>
   ${processedPosts
     .map(
-      (post) => `
+      ({ post, title: itemTitle, description: itemDesc, author: itemAuthor, link, htmlContent }) => `
   <entry>
-    <title>${escapeXml(post.data.title)}</title>
-    <link href="${siteUrl}/posts/${post.id}" rel="alternate" type="text/html"/>
-    <id>${siteUrl}/posts/${post.id}</id>
+    <title>${escapeXml(itemTitle)}</title>
+    <link href="${link}" rel="alternate" type="text/html"/>
+    <id>${link}</id>
     <updated>${(post.data.updatedDate || post.data.pubDate).toISOString()}</updated>
     <published>${post.data.pubDate.toISOString()}</published>
     <author>
-      <name>${escapeXml(post.data.author || author)}</name>
+      <name>${escapeXml(itemAuthor)}</name>
     </author>
-    <summary type="text">${escapeXml(post.data.description || '')}</summary>
-    <content type="html"><![CDATA[${post.htmlContent}]]></content>
+    <summary type="text">${escapeXml(itemDesc)}</summary>
+    <content type="html"><![CDATA[${htmlContent}]]></content>
     ${post.data.tags ? post.data.tags.map((tag) => `<category term="${escapeXml(tag)}" />`).join('\n    ') : ''}
   </entry>`
     )

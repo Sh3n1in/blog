@@ -1,17 +1,18 @@
 ---
-import { formatDate } from '~/lib/utils'
+import { formatLocalDate, getLocaleFromUrl, localizePath, t } from '~/i18n'
 import type { CardProps } from './List.astro'
 
 interface Props extends CardProps {}
 
 const { post, class: className, style }: Props = Astro.props
 const displayDate = post.data.updatedDate || post.data.pubDate
+const locale = getLocaleFromUrl(Astro.url)
 ---
 
 <article class:list={['group flex items-center justify-between py-3 border-b border-border/30 last:border-b-0', className]} {style}>
-  <a href={`/posts/${post.id}`} class="flex-1 pr-4">
+  <a href={localizePath(`/posts/${post.id}`, locale)} class="flex-1 pr-4">
     <div class="inline-flex items-center gap-1.5 text-base font-semibold text-muted-foreground/90 group-hover:text-primary transition-colors duration-200 line-clamp-1">
-      {post.data.encrypted && <span class="icon-[ph--lock-key-fill] size-3.5 text-amber-600 dark:text-amber-400 flex-shrink-0" title="此文章需要密码解锁阅读" />}
+      {post.data.encrypted && <span class="icon-[ph--lock-key-fill] size-3.5 text-amber-600 dark:text-amber-400 flex-shrink-0" title={t(locale, 'post.encryptedTitle')} />}
       <span class="truncate">{post.data.title}</span>
     </div>
   </a>
@@ -19,6 +20,6 @@ const displayDate = post.data.updatedDate || post.data.pubDate
   <time
     class="flex-shrink-0 text-sm text-muted-foreground/90 group-hover:text-primary transition-colors duration-200 whitespace-nowrap font-mono"
   >
-    {formatDate(displayDate, 'dot')}
+    {formatLocalDate(displayDate, locale, 'dot')}
   </time>
 </article>

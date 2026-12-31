@@ -1,5 +1,6 @@
 ---
 import { COMMENT_CONFIG } from '~/config'
+import { getLocaleFromUrl, t } from '~/i18n'
 import Gitalk from './Gitalk.astro'
 
 interface Props {
@@ -9,6 +10,7 @@ interface Props {
 
 const { id, title } = Astro.props
 const { enabled, system } = COMMENT_CONFIG
+const locale = getLocaleFromUrl(Astro.url)
 
 if (!enabled || system === 'none') {
   return null
@@ -16,7 +18,7 @@ if (!enabled || system === 'none') {
 ---
 
 <div class="comment-container">
-  <h3 class="text-xl font-semibold mb-6 text-[var(--color-heading)]">Comments</h3>
+  <h3 class="text-xl font-semibold mb-6 text-[var(--color-heading)]">{t(locale, 'post.comments')}</h3>
 
   {system === 'gitalk' && <Gitalk id={id} title={title} />}
 </div>

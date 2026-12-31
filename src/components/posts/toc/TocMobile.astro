@@ -1,17 +1,20 @@
 ---
-import type { CollectionEntry } from 'astro:content'
 import type { MarkdownHeading } from 'astro'
+import { getLocaleFromUrl, t } from '~/i18n'
+import type { PostEntry } from '~/lib/data'
 import SimpleProgressRing from './SimpleProgressRing.astro'
 import { cn } from '~/lib/utils'
 
 interface Props {
-  post: CollectionEntry<'posts'>
-  posts: CollectionEntry<'posts'>[]
+  post: PostEntry
+  posts: PostEntry[]
   headings: MarkdownHeading[]
 }
 
 const { headings } = Astro.props
 const hasHeadings = headings.length > 0
+const locale = getLocaleFromUrl(Astro.url)
+const overviewText = t(locale, 'post.overview')
 
 // 过滤并处理标题
 const filteredHeadings = headings
@@ -33,7 +36,7 @@ const getRelativeIndentClass = (depth: number) => {
 
 {
   hasHeadings && (
-    <div id="mobile-toc-container" class="xl:hidden sticky top-0 z-30">
+    <div id="mobile-toc-container" class="xl:hidden sticky top-0 z-30" data-overview-text={overviewText}>
       <div class="relative">
         <button
           class="flex w-full cursor-pointer items-center justify-between relative md:bg-transparent bg-background/95 backdrop-blur-sm border-b border-border/60 px-6 sm:px-8 py-3 select-none"
@@ -42,7 +45,7 @@ const getRelativeIndentClass = (depth: number) => {
           <div class="flex gap-4 items-center min-w-0 flex-1">
             <SimpleProgressRing size={16} strokeWidth={2} class="flex-shrink-0" />
             <span id="mobile-toc-current-section" class="text-sm font-medium text-foreground/80 truncate">
-              Overview
+              {overviewText}
             </span>
           </div>
           <div class="flex items-center gap-2 pl-2">
@@ -97,8 +100,6 @@ const getRelativeIndentClass = (depth: number) => {
 }
 
 <script>
-  const INITIAL_OVERVIEW_TEXT = 'Overview'
-
   class MobileTOC {
     // DOM 元素
     private static tocContainer: HTMLElement | null = null
@@ -443,7 +444,7 @@ const getRelativeIndentClass = (depth: number) => {
       })
 
       // 设置活跃样式
-      let textToShow = INITIAL_OVERVIEW_TEXT
+      let textToShow = this.tocContainer?.dataset.overviewText || 'Overview'
 
       if (activeId) {
         const activeItem = this.listElement.querySelector(`[data-heading-id="${activeId}"]`) as HTMLElement

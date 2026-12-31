@@ -11,6 +11,13 @@ import { SITE } from './src/config'
 export default defineConfig({
   site: SITE.website,
   base: SITE.base,
+  i18n: {
+    defaultLocale: 'zh-cn',
+    locales: ['zh-cn', 'zh-tw', 'en'],
+    routing: {
+      prefixDefaultLocale: false,
+    },
+  },
   prefetch: {
     prefetchAll: true,
     defaultStrategy: 'viewport',
@@ -26,5 +33,21 @@ export default defineConfig({
     remarkPlugins,
     rehypePlugins,
   },
-  integrations: [expressiveCode(), mdx(), react(), sitemap(), robotsTxt(), astroPostEncrypt()],
+  integrations: [
+    expressiveCode(),
+    mdx(),
+    react(),
+    sitemap({
+      i18n: {
+        defaultLocale: 'zh-cn',
+        locales: {
+          'zh-cn': 'zh-CN',
+          'zh-tw': 'zh-TW',
+          en: 'en-US',
+        },
+      },
+    }),
+    robotsTxt(),
+    astroPostEncrypt(),
+  ],
 })

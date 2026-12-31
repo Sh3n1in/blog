@@ -1,0 +1,300 @@
+---
+title: 'Using Scoop as a Multi-Version Environment Switcher'
+description: 'A comprehensive introduction to installing, using, and mastering advanced techniques of Scoop, the Windows package manager, with a focus on using Scoop to install and switch between multiple versions of development environments such as Python, PHP, JDK, Rust, and Ruby'
+pubDate: 2025-11-10
+author: 'Sh3nL1n'
+cover: '../../posts/scoop/assets/cover.png'
+recommend: true
+tags: ['Windows', 'Scoop']
+license: 'CC-BY-NC-SA-4.0'
+---
+
+## Introduction
+
+**Scoop is a command-line package manager for Windows**, designed to make installing, updating, and managing software simple, reproducible, and free of administrator privileges. It installs applications into the user directory (by default `~\\scoop`), provides a large number of common CLI and GUI programs through "buckets" (software repositories), and supports version pinning, caching, and one-command updates.
+
+- Key features:
+    - No administrator privileges required; installs into the current user's directory by default.
+    - Transparent, portable installations, with configuration and applications isolated from each other for easy cleanup.
+    - Extensible software sources via "buckets", covering common development and everyday applications.
+    - Fast updates and cleanup to keep the system tidy.
+
+---
+
+## Installing Scoop
+
+Run the following steps in PowerShell (non-administrator):
+
+1. Allow the current user to run scripts (one-time setup):
+    
+    ```powershell
+    Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser
+    ```
+    
+2. Install Scoop:
+    
+    ```powershell
+    iwr -useb get.scoop.sh | iex
+    ```
+    
+3. Verify the installation:
+    
+    ```powershell
+    scoop --version
+    ```
+    
+
+Tips:
+
+- If you run into network/TLS issues, retry in a new session or switch to a different network.
+- By default, `~\\scoop\\shims` is added to PATH, so it is available in new sessions.
+
+---
+
+## Quick Start: Common Commands
+
+**Core usage: search, install, update, uninstall**
+
+- Search for software:
+    
+    ```powershell
+    scoop search 7zip
+    ```
+    
+- Install software:
+    
+    ```powershell
+    scoop install 7zip
+    scoop install git
+    scoop install nodejs-lts
+    ```
+    
+- View installed apps and details:
+    
+    ```powershell
+    scoop list
+    scoop info 7zip
+    ```
+    
+- Update (Scoop itself and apps):
+    
+    ```powershell
+    scoop update            # Update Scoop
+    scoop update *          # Update all apps
+    scoop update 7zip       # Update a specific app
+    ```
+    
+- Uninstall and clean up:
+    
+    ```powershell
+    scoop uninstall 7zip
+    scoop cleanup *         # Remove old versions
+    scoop cache rm *        # Clear the download cache
+    ```
+    
+
+---
+
+## Advanced: Buckets (Software Sources)
+
+Scoop extends its software coverage through "buckets". `main` is enabled by default, and you can add others as needed:
+
+- View available and added buckets:
+    
+    ```powershell
+    scoop bucket known
+    scoop bucket list
+    ```
+    
+- Add a commonly used bucket (contains many GUI/popular apps):
+    
+    ```powershell
+    scoop bucket add extras
+    ```
+    
+- Example: install VLC (can be installed directly after adding `extras`):
+    
+    ```powershell
+    scoop install vlc
+    ```
+    
+
+Common buckets:
+
+- `main`: default common CLI tools/utilities
+- `extras`: GUI and more applications
+- `versions`: multiple/older versions
+- `nerd-fonts`: developer fonts, etc.
+
+---
+
+## Global Installation (Optional)
+
+Use a global installation when an app needs to be visible to all users or placed in a system directory (requires administrator privileges):
+
+```powershell
+scoop install -g 7zip
+```
+
+---
+
+## Handy Tips
+
+- Check the environment and dependencies:
+    
+    ```powershell
+    scoop checkup
+    ```
+    
+- Hold/unhold an app version (prevent it from being updated):
+    
+    ```powershell
+    scoop hold nodejs-lts
+    scoop unhold nodejs-lts
+    ```
+    
+- Find an executable's path:
+    
+    ```powershell
+    scoop which git
+    ```
+    
+
+---
+
+## Summary
+
+- **Scoop makes software management on Windows simpler, more reproducible, and more maintainable**.
+- Remembering these few steps is enough: `install → search → install → update → uninstall`.
+- Add buckets such as `extras` as needed to cover most everyday and development scenarios.
+
+# Multi-Version Runtimes and Switching (Python / PHP / JDK / Rust / Ruby)
+
+**Scoop's multi-version mechanism** is based on a "side-by-side installation + shims pointing to the current version" design:
+
+- Each app is installed by version number under `~\\scoop\\apps\\<app>\\<version>`.
+- `scoop reset <app>` switches what `current` points to, so the shims on PATH point to the target version.
+- Some ecosystems (such as Rust) recommend using the official version manager (e.g., `rustup`) to switch toolchains within a single installation.
+
+To make it easy to obtain different versions, the following buckets are commonly used:
+
+- **Main** (default): [ScoopInstaller/Main](https://github.com/ScoopInstaller/Main)
+- **Versions** (multiple/older versions): [ScoopInstaller/Versions](https://github.com/ScoopInstaller/Versions)
+- **Java** (various JDK distributions and LTS series): [ScoopInstaller/Java](https://github.com/ScoopInstaller/Java)
+
+Below are typical approaches and examples for each language.
+
+---
+
+### Python
+
+- Recommended buckets:
+    - **Main**: [ScoopInstaller/Main](https://github.com/ScoopInstaller/Main)
+    - **Versions**: [ScoopInstaller/Versions](https://github.com/ScoopInstaller/Versions)
+- Example (install multiple major versions and switch between them):
+    
+    ```powershell
+    scoop bucket add versions
+    scoop install main/python                  # Latest Python
+    scoop install versions/python311           # Specific major version
+    scoop install versions/python312
+    
+    # Point the python command to the 3.11 installation
+    scoop reset python311
+    python --version
+    ```
+    
+- Tips:
+    - When multiple versions coexist, `scoop reset <app>` determines which installation the commands on PATH resolve to.
+    - For project isolation, using `venv`/`virtualenv` is still recommended.
+
+---
+
+### PHP
+
+- Recommended buckets:
+    - **Main**: [ScoopInstaller/Main](https://github.com/ScoopInstaller/Main)
+    - **Versions**: [ScoopInstaller/Versions](https://github.com/ScoopInstaller/Versions)
+- Example (install 8.2 and 8.3 side by side and switch as needed):
+    
+    ```powershell
+    scoop bucket add versions
+    scoop install versions/php82
+    scoop install versions/php83
+    
+    # Switch to 8.3
+    scoop reset php83
+    php -v
+    ```
+    
+- Tips:
+    - Different projects can be separated using different PHP directories or at the container/service level; the command line uses the currently active version by default.
+
+---
+
+### JDK (Java)
+
+- Recommended bucket:
+    - **Java**: [ScoopInstaller/Java](https://github.com/ScoopInstaller/Java)
+- Common package names (examples): `temurin8-jdk`, `temurin11-jdk`, `temurin17-jdk`, `temurin21-jdk`
+- Example (install multiple JDKs and switch the active one):
+    
+    ```powershell
+    scoop bucket add java
+    scoop install temurin17-jdk
+    scoop install temurin21-jdk
+    
+    # Set the currently active JDK (Scoop maps JAVA_HOME/Path to this version)
+    scoop reset temurin17-jdk
+    java -version
+    ```
+    
+- Tips:
+    - You can also install different distributions side by side (Temurin/Zulu/GraalVM, etc.) and use `scoop reset <package>` to choose which one is currently in effect.
+
+---
+
+### Rust
+
+- Recommended approach: manage multiple toolchain versions with **rustup** (Scoop handles installing rustup).
+- Recommended bucket:
+    - **Main**: [ScoopInstaller/Main](https://github.com/ScoopInstaller/Main)
+- Example (install rustup and use it to switch toolchains):
+    
+    ```powershell
+    scoop install rustup
+    
+    # Install and switch toolchains
+    rustup toolchain install stable
+    rustup toolchain install 1.77.0
+    rustup default 1.77.0
+    
+    rustc --version
+    cargo --version
+    ```
+    
+- Tips:
+    - `rustup` supports `stable`/`beta`/`nightly` as well as exact versions, allowing quick switching based on project needs.
+
+---
+
+### Ruby
+
+- Recommended buckets:
+    - **Main**: [ScoopInstaller/Main](https://github.com/ScoopInstaller/Main)
+    - **Versions**: [ScoopInstaller/Versions](https://github.com/ScoopInstaller/Versions)
+- Example (install multiple Ruby versions side by side and switch between them):
+    
+    ```powershell
+    scoop bucket add versions
+    scoop install main/ruby
+    scoop install versions/ruby31
+    scoop install versions/ruby33
+    
+    # Switch to Ruby 3.1
+    scoop reset ruby31
+    ruby -v
+    ```
+    
+- Tips:
+    - Each Ruby installation comes with its own gem directory; at the project level, using Bundler/Gemfile to manage dependencies is recommended.

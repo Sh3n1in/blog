@@ -1,0 +1,36 @@
+---
+import Layout from '~/layouts/Layout.astro'
+import PhotoTimeline from '~/components/photos/PhotoTimeline.astro'
+import PageTitle from '~/components/base/PageTitle.astro'
+import { t, type Locale } from '~/i18n'
+import { PhotosList } from '~/lib/photos'
+
+interface Props {
+  locale: Locale
+}
+
+const { locale } = Astro.props
+
+const title = t(locale, 'photos.title')
+const description = t(locale, 'photos.description')
+const introduce = t(locale, 'photos.introduce')
+---
+
+<Layout {title} {description} disableViewTransition>
+  <div class="relative z-[1] py-8 pb-10 px-6 sm:px-8">
+    <PageTitle {title} {introduce} />
+    <div class="mt-12">
+      {
+        PhotosList.length > 0 ? (
+          <PhotoTimeline photoData={PhotosList} />
+        ) : (
+          <div class="rounded-xl border border-dashed border-border/70 bg-muted/20 px-6 py-14 text-center">
+            <span class="icon-[ph--camera-duotone] size-10 text-muted-foreground/60 mx-auto block mb-3" />
+            <p class="text-sm font-medium text-foreground/80">{t(locale, 'photos.emptyTitle')}</p>
+            <p class="text-xs text-muted-foreground mt-1">{t(locale, 'photos.emptyDesc')}</p>
+          </div>
+        )
+      }
+    </div>
+  </div>
+</Layout>

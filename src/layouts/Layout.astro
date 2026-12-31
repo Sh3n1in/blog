@@ -4,6 +4,8 @@ import '~/styles/markdown.css'
 import '~/styles/lqip.css'
 import '~/styles/github-card.css'
 import { SITE } from '~/config'
+import { LOCALE_META, getLocaleFromUrl } from '~/i18n/locales'
+import { t } from '~/i18n/ui'
 import Head from '~/components/base/Head.astro'
 import Header from './Header.astro'
 import Footer from './Footer.astro'
@@ -16,11 +18,12 @@ type Props = {
 }
 
 const { title, description, image, disableViewTransition }: Props = Astro.props
-const pageTitle = title === SITE.title ? `${SITE.title} — 安全研究与技术笔记` : `${title} | ${SITE.title}`
+const locale = getLocaleFromUrl(Astro.url)
+const pageTitle = title === SITE.title ? `${SITE.title} — ${t(locale, 'site.titleSuffix')}` : `${title} | ${SITE.title}`
 ---
 
 <!doctype html>
-<html lang={SITE.lang} transition:name="root" transition:animate={SITE.transition && !disableViewTransition ? 'fade' : 'none'}>
+<html lang={LOCALE_META[locale].htmlLang} transition:name="root" transition:animate={SITE.transition && !disableViewTransition ? 'fade' : 'none'}>
   <head>
     <Head title={pageTitle} {description} {image} />
   </head>
